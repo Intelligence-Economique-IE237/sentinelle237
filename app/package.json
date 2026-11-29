@@ -19,6 +19,8 @@
     "clsx": "^2.1.1",
     "cobe": "^2.0.1",
     "country-flag-icons": "^1.6.20",
+    "cytoscape": "^3.35.0",
+    "cytoscape-fcose": "^2.2.0",
     "lucide-react": "^1.28.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

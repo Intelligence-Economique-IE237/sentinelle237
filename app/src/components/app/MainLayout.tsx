@@ -26,6 +26,7 @@ import {
   User as UserIcon,
   X,
   Compass,
+  Network,
 } from "lucide-react"
 import { MMenu, MMenuContent, MMenuItem, MMenuSeparator, MMenuTrigger } from "@/components/mira/menu"
 import { toast } from "@/components/mira/toast-manager"
@@ -285,6 +286,7 @@ const PRIMARY_NAV: { view: ActiveNav; label: string; icon: typeof Inbox; countKe
 
 const SECONDARY_NAV: { view: ActiveNav; label: string; icon: typeof Inbox }[] = [
   { view: { type: "recherche" }, label: "Recherche multilingue", icon: Languages },
+  { view: { type: "duediligence" }, label: "Due diligence", icon: Network },
   { view: { type: "dashboard" }, label: "Tableau de bord", icon: Gauge },
   { view: { type: "marches" }, label: "Marchés", icon: LineChart },
 ]

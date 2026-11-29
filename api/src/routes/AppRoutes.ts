@@ -12,6 +12,7 @@ import { RechercheAvanceeRoutes } from "./RechercheAvanceeRoutes";
 import { MLRoutes } from "./MLRoutes";
 import { RevueRoutes } from "./RevueRoutes";
 import { PushRoutes } from "./PushRoutes";
+import { DueDiligenceRoutes } from "./DueDiligenceRoutes";
 import Auth from "../middlewares/Auth";
 
 const router = Router();
@@ -30,5 +31,6 @@ router.use("/recherche-avancee", authMiddleware.verifyToken, RechercheAvanceeRou
 router.use("/ml", authMiddleware.verifyToken, MLRoutes);
 router.use("/revues", authMiddleware.verifyToken, RevueRoutes);
 router.use("/push", authMiddleware.verifyToken, PushRoutes);
+router.use("/due-diligence", authMiddleware.verifyToken, DueDiligenceRoutes);
 
 export { router as AppRoutes };
