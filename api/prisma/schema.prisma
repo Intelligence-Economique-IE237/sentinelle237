@@ -47,6 +47,7 @@ model User {
   revuesDePresse      RevueDePresse[]
   fluxEpingles        FluxEpingle[]
   pushSubscriptions   PushSubscription[]
+  ddInvestigations    DdInvestigation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -309,6 +310,7 @@ model Dossier {
   user        User            @relation(fields: [user_id], references: [id_user], onDelete: Cascade)
   alertes     DossierAlerte[]
   flux        DossierFlux[]
+  ddInvestigations DdInvestigation[]
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
@@ -400,4 +402,95 @@ model RevueDePresse {
   createdAt      DateTime  @default(now())
 
   @@map("revues_de_presse")
+}
+
+// ─── Due diligence : cartographie d'entités et de leurs liens ───────────────
+
+enum DdEntiteType {
+  personne
+  entreprise
+  organisation
+  lieu
+  email
+  telephone
+  site_web
+  document
+  article
+  autre
+}
+
+enum DdRisque {
+  aucun
+  faible
+  moyen
+  eleve
+}
+
+enum DdConfiance {
+  confirme
+  probable
+  a_verifier
+}
+
+model DdInvestigation {
+  id_investigation String     @id @default(uuid())
+  nom              String
+  description      String?
+  user_id          String
+  user             User       @relation(fields: [user_id], references: [id_user], onDelete: Cascade)
+  dossier_id       String?
+  dossier          Dossier?   @relation(fields: [dossier_id], references: [id_dossier], onDelete: SetNull)
+  entites          DdEntite[]
+  liens            DdLien[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@unique([user_id, nom])
+  @@map("dd_investigations")
+}
+
+model DdEntite {
+  id_entite        String          @id @default(uuid())
+  investigation_id String
+  investigation    DdInvestigation @relation(fields: [investigation_id], references: [id_investigation], onDelete: Cascade)
+  type             DdEntiteType
+  label            String
+  description      String?
+  /// Attributs libres (pays, date de naissance, n° RCCM, adresse, url…)
+  attributs        Json            @default("{}")
+  risque           DdRisque        @default(aucun)
+  tags             String[]        @default([])
+  /// Origine : manuel, veille, opensanctions, opencorporates
+  source           String          @default("manuel")
+  source_id        String?
+  pos_x            Float?
+  pos_y            Float?
+  liensSortants    DdLien[]        @relation("DdLienSource")
+  liensEntrants    DdLien[]        @relation("DdLienCible")
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([investigation_id, source, source_id])
+  @@index([investigation_id])
+  @@map("dd_entites")
+}
+
+model DdLien {
+  id_lien          String          @id @default(uuid())
+  investigation_id String
+  investigation    DdInvestigation @relation(fields: [investigation_id], references: [id_investigation], onDelete: Cascade)
+  source_id        String
+  source           DdEntite        @relation("DdLienSource", fields: [source_id], references: [id_entite], onDelete: Cascade)
+  cible_id         String
+  cible            DdEntite        @relation("DdLienCible", fields: [cible_id], references: [id_entite], onDelete: Cascade)
+  type             String
+  description      String?
+  confiance        DdConfiance     @default(probable)
+  /// Origine du lien : manuel, veille, opensanctions, opencorporates
+  origine          String          @default("manuel")
+  createdAt        DateTime        @default(now())
+
+  @@unique([source_id, cible_id, type])
+  @@index([investigation_id])
+  @@map("dd_liens")
 }

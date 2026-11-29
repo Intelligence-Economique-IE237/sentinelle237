@@ -13,7 +13,12 @@ export type SelectedView =
   | { type: "feed"; feedId: string; feedName: string }
 
 /** Élément actif dans la navigation : une vue, ou la page de recherche. */
-export type ActiveNav = SelectedView | { type: "recherche" } | { type: "gestion" } | { type: "compte" }
+export type ActiveNav =
+  | SelectedView
+  | { type: "recherche" }
+  | { type: "gestion" }
+  | { type: "compte" }
+  | { type: "duediligence" }
 
 export interface NavCounts {
   today?: number
@@ -35,6 +40,7 @@ export const VIEW_META: Record<ActiveNav["type"], { title: string; description: 
   recherche: { title: "Recherche", description: "Un mot-clé, deux langues, tes flux et le web." },
   gestion: { title: "Mes flux", description: "Les sources que tu suis." },
   compte: { title: "Mon compte", description: "Profil, sécurité et confidentialité." },
+  duediligence: { title: "Due diligence", description: "Cartographie des personnes, sociétés et de leurs liens." },
 }
 
 export function isSameView(a: ActiveNav, b: ActiveNav) {
@@ -56,6 +62,7 @@ export function useMainNavigation(onSelectView?: (view: SelectedView) => void) {
       if (target.type === "gestion") return navigate("/dashboard/feeds")
       if (target.type === "compte") return navigate("/account")
       if (target.type === "dashboard") return navigate("/tableau-de-bord")
+      if (target.type === "duediligence") return navigate("/due-diligence")
       if (onSelectView) return onSelectView(target)
       navigate("/", { state: { view: target } })
     },
