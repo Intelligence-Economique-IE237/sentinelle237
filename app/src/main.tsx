@@ -7,10 +7,11 @@ import { CacheProvider } from '@/context/CacheContext'
 import './index.css'
 import App from './App.tsx'
 import { setupPwa } from '@/lib/pwa'
+import { initTheme } from '@/lib/theme'
 
-// Le design « Mira » est conçu en thème clair : on retire un éventuel mode
-// sombre mémorisé par l'ancienne interface.
+// Mode jour / nuit : appliqué avant le premier rendu (suit l'appareil par défaut)
 document.documentElement.classList.remove("dark")
+initTheme()
 
 // Application web installable : service worker + invitation à installer
 setupPwa()

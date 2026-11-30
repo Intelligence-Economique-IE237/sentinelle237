@@ -214,7 +214,7 @@ function AccountContent({ user }: { user: User }) {
       <MHero
         title={`${user.pseudo}.`}
         subtitle={user.mail}
-        aside={<MAvatar name={user.pseudo} className="size-20 shrink-0 bg-m-lime text-[22px] text-m-ink ring-0 max-sm:hidden" />}
+        aside={<MAvatar name={user.pseudo} className="size-20 shrink-0 text-[22px] max-sm:hidden" />}
       />
 
       <div className="grid gap-[18px] lg:grid-cols-2">

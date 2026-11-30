@@ -118,7 +118,7 @@ export function ArticleReader({
             onClick={(e) => handlers.onToggleSaved(article.id_article, e)}
             className={cn(
               "flex size-10 cursor-pointer items-center justify-center rounded-full border border-m-line [&_svg]:size-[17px]",
-              article.savedForLater && "border-m-ink bg-m-ink text-white"
+              article.savedForLater && "border-m-ink bg-m-ink text-m-bg"
             )}
           >
             <Bookmark className={cn(article.savedForLater && "fill-current")} />
@@ -154,7 +154,7 @@ function ReaderReaction({
       onClick={() => handlers.onReact(article, active ? null : value, source)}
       className={cn(
         "flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-m-line px-3.5 text-[13px] font-semibold [&_svg]:size-[17px]",
-        active ? "border-m-ink bg-m-ink text-white" : "hover:bg-m-surface-2"
+        active ? "border-m-ink bg-m-ink text-m-bg" : "hover:bg-m-surface-2"
       )}
     >
       <Icon className={cn(active && value === "aime" && "fill-m-love text-m-love")} />

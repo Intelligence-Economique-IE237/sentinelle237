@@ -171,7 +171,8 @@ function Slide({
           </div>
         )}
 
-        <div className="absolute right-3 bottom-12 flex flex-col items-center gap-3">
+        {/* Réactions : seulement les trois réactions, posées juste au-dessus du volet */}
+        <div className="absolute right-3 bottom-[42px] flex flex-col items-center gap-2.5">
           {RAIL.map(({ value, label, short, icon: Icon }) => {
             const active = article.reaction === value
             return (
@@ -185,7 +186,7 @@ function Slide({
               >
                 <span
                   className={cn(
-                    "flex size-11 items-center justify-center rounded-full shadow-[0_4px_14px_rgba(0,0,0,0.2)] transition-colors",
+                    "flex size-11 items-center justify-center rounded-full shadow-[0_4px_14px_rgba(0,0,0,0.2)] transition-[background-color,transform] active:scale-90",
                     active ? "bg-[#111] text-white" : "bg-white text-[#111]"
                   )}
                 >
@@ -195,56 +196,53 @@ function Slide({
               </button>
             )
           })}
-          <button
-            type="button"
-            aria-pressed={article.savedForLater}
-            aria-label="À lire plus tard"
-            onClick={(e) => handlers.onToggleSaved(article.id_article, e)}
-            className="flex cursor-pointer flex-col items-center gap-1 text-[10px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]"
-          >
-            <span
-              className={cn(
-                "flex size-11 items-center justify-center rounded-full shadow-[0_4px_14px_rgba(0,0,0,0.2)]",
-                article.savedForLater ? "bg-[#111] text-white" : "bg-white text-[#111]"
-              )}
-            >
-              <Bookmark className={cn("size-5", article.savedForLater && "fill-current")} />
-            </span>
-            Garder
-          </button>
-          <button
-            type="button"
-            aria-label="Partager"
-            onClick={() => handlers.onShare(article, "defilement")}
-            className="flex cursor-pointer flex-col items-center gap-1 text-[10px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]"
-          >
-            <span className="flex size-11 items-center justify-center rounded-full bg-white text-[#111] shadow-[0_4px_14px_rgba(0,0,0,0.2)]">
-              <Share2 className="size-5" />
-            </span>
-            Partager
-          </button>
         </div>
       </div>
 
-      {/* Volet blanc */}
-      <article className="relative -mt-[30px] flex max-h-[52dvh] shrink-0 flex-col rounded-t-[30px] bg-white px-5 pt-5 pb-[max(env(safe-area-inset-bottom),14px)] text-[#111]">
+      {/* Volet (suit le mode jour / nuit) */}
+      <article className="m-scroll-reveal relative -mt-[30px] flex max-h-[52dvh] shrink-0 flex-col rounded-t-[30px] bg-m-surface px-5 pt-5 pb-[max(env(safe-area-inset-bottom),14px)] text-m-ink">
         <div className="flex items-center gap-2.5">
           <SourceAvatar name={article.feedName} logo={article.feedLogo} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-semibold">{article.feedName}</p>
-            <p className="text-[12px] text-[#7a817c]">{timeAgo(article.publishedAt)}</p>
+            <p className="text-[12px] text-m-soft">{timeAgo(article.publishedAt)}</p>
           </div>
         </div>
-        <h2 className="mt-3.5 line-clamp-3 text-[21px] leading-[1.25] font-bold tracking-[-0.01em] text-pretty">{article.title}</h2>
-        {article.excerpt && <p className="mt-2 line-clamp-4 text-[14px] leading-[1.55] text-[#4c524e]">{article.excerpt}</p>}
-        <button
-          type="button"
-          onClick={() => handlers.onOpen(article)}
-          className="mt-5 inline-flex h-11 w-fit cursor-pointer items-center rounded-full bg-[#111] px-5 text-[14px] font-semibold text-white"
-        >
-          Lire l’article
-        </button>
-        <p className="mt-3 text-center text-[11px] text-[#7a817c]">
+        <h2 className="mt-3.5 line-clamp-3 text-[21px] leading-[1.25] font-semibold tracking-[-0.01em] text-pretty">{article.title}</h2>
+        {article.excerpt && <p className="mt-2 line-clamp-4 text-[14px] leading-[1.55] text-m-body">{article.excerpt}</p>}
+        <div className="mt-5 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handlers.onOpen(article)}
+            className="inline-flex h-11 cursor-pointer items-center rounded-full bg-m-shiraz px-5 text-[14px] font-semibold text-white"
+          >
+            Lire l’article
+          </button>
+          <span className="flex-1" />
+          <button
+            type="button"
+            aria-pressed={article.savedForLater}
+            aria-label="À lire plus tard"
+            title="À lire plus tard"
+            onClick={(e) => handlers.onToggleSaved(article.id_article, e)}
+            className={cn(
+              "flex size-11 cursor-pointer items-center justify-center rounded-full shadow-[inset_0_0_0_1px_var(--color-m-line)]",
+              article.savedForLater ? "bg-m-ink text-m-bg" : "bg-m-surface-2 text-m-ink"
+            )}
+          >
+            <Bookmark className={cn("size-[18px]", article.savedForLater && "fill-current")} />
+          </button>
+          <button
+            type="button"
+            aria-label="Partager"
+            title="Partager"
+            onClick={() => handlers.onShare(article, "defilement")}
+            className="flex size-11 cursor-pointer items-center justify-center rounded-full bg-m-surface-2 text-m-ink shadow-[inset_0_0_0_1px_var(--color-m-line)]"
+          >
+            <Share2 className="size-[18px]" />
+          </button>
+        </div>
+        <p className="mt-3 text-center text-[11px] text-m-soft">
           {index < total - 1 ? "Glisse vers le haut pour l’article suivant" : "Tu as tout vu pour l’instant"}
         </p>
       </article>

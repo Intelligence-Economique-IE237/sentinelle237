@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type React from "react"
 import { useNavigate } from "react-router-dom"
 import {
@@ -39,13 +39,13 @@ import { getCategoriesFlux, getMyFluxes, toggleEpingle, unsubscribeFlux } from "
 import type { CategorieFlux, Flux } from "@/lib/api/types"
 import { LayoutGrid } from "lucide-react"
 import { MAvatar, MButton, MDialog, MDock, MIconButton } from "@/components/mira/mira"
-import { PageChromeContext } from "@/components/mira/mira-styles"
 import { cn } from "@/lib/utils"
+import { useScrollReveal } from "@/hooks/useScrollReveal"
+import { ThemeToggle } from "./ThemeToggle"
 import { AddFluxDialog } from "./AddFluxDialog"
 import { BrandMark } from "./BrandMark"
 import { promptInstall, useInstallAvailability, useOnline } from "@/lib/pwa"
 import {
-  VIEW_META,
   isSameView,
   useMainNavigation,
   type ActiveNav,
@@ -61,14 +61,38 @@ interface MainLayoutProps {
   children: React.ReactNode
 }
 
-/** Coque commune de l'app : sidebar flottante + header en verre + contenu. */
+/** Onglets principaux (pilule de l'en-tête, comme dans l'admin). */
+const APP_NAV: { view: ActiveNav; label: string; icon: typeof Inbox; countKey?: keyof NavCounts }[] = [
+  { view: { type: "today" }, label: "Aujourd’hui", icon: Inbox, countKey: "today" },
+  { view: { type: "alertes" }, label: "Alertes", icon: Bell, countKey: "alertes" },
+  { view: { type: "dossiers" }, label: "Enquêtes", icon: FolderSearch, countKey: "dossiers" },
+  { view: { type: "marches" }, label: "Marchés", icon: LineChart },
+  { view: { type: "dashboard" }, label: "Tableau de bord", icon: Gauge },
+]
+
+/** Ma bibliothèque : listes personnelles et outils (panneau « Mes sources »). */
+const LIBRARY_NAV: { view: ActiveNav; label: string; icon: typeof Inbox; countKey?: keyof NavCounts }[] = [
+  { view: { type: "later" }, label: "À lire plus tard", icon: Clock, countKey: "later" },
+  { view: { type: "annotated" }, label: "Annotées", icon: Bookmark, countKey: "annotated" },
+  { view: { type: "recherche" }, label: "Recherche multilingue", icon: Languages },
+]
+
+/** Vues où le panneau « Mes sources » accompagne le fil sur ordinateur. */
+const SOURCES_VIEWS: ActiveNav["type"][] = ["today", "feed", "later", "annotated"]
+
+/**
+ * Coque commune de l'app, au même langage que l'admin :
+ * en-tête avec onglets en pilule, panneau « Mes sources », dock flottant sur mobile.
+ */
 export function MainLayout({ active, onSelectView, counts, children }: MainLayoutProps) {
   const go = useMainNavigation(onSelectView)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const navigate = useNavigate()
   const { registerDrawer } = useGuide()
+  const rootRef = useRef<HTMLDivElement>(null)
+  useScrollReveal(rootRef)
 
-  // La visite guidée ouvre le tiroir mobile pour montrer la barre latérale
+  // La visite guidée ouvre le tiroir mobile pour montrer le menu
   useEffect(() => registerDrawer(setDrawerOpen), [registerDrawer])
 
   // Raccourci clavier : Ctrl/⌘ + K ouvre la recherche multilingue
@@ -89,21 +113,59 @@ export function MainLayout({ active, onSelectView, counts, children }: MainLayou
     go(view)
   }
 
-  const title = active.type === "feed" ? active.feedName : VIEW_META[active.type].title
+  const showSources = SOURCES_VIEWS.includes(active.type)
   const openScroller = () => navigate("/?mode=defilement")
 
   return (
-    <div className="v2-app-bg relative isolate min-h-svh font-sans text-m-ink antialiased">
-      <div className="mx-auto flex w-full max-w-[1240px] gap-8 px-4 sm:px-6 lg:px-8">
-        {/* Menu latéral (ordinateur) */}
-        <aside className="sticky top-0 hidden h-svh w-[248px] shrink-0 py-6 lg:block">
-          <SidebarPanel active={active} counts={counts} onNavigate={go} />
-        </aside>
+    <div ref={rootRef} className="relative isolate min-h-svh bg-m-bg font-sans text-m-ink antialiased">
+      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 md:px-8 md:pt-7 lg:pb-12">
+        {/* En-tête */}
+        <header className="flex items-center justify-between gap-3">
+          <BrandMark className="min-w-0" />
+          <nav aria-label="Navigation principale" className="hidden items-center gap-0.5 rounded-full bg-m-surface p-[5px] shadow-[var(--m-card-shadow)] lg:flex">
+            {APP_NAV.map((item) => {
+              const isActive = isSameView(active, item.view)
+              const count = item.countKey ? counts?.[item.countKey] : undefined
+              return (
+                <button
+                  key={item.view.type}
+                  type="button"
+                  data-tour={`nav-${item.view.type}`}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => go(item.view)}
+                  className={cn(
+                    "flex h-9 cursor-pointer items-center gap-2 rounded-full px-[18px] text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/30",
+                    isActive ? "bg-m-surface-4 text-m-ink" : "text-m-soft hover:text-m-ink"
+                  )}
+                >
+                  {item.label}
+                  {!!count && count > 0 && (
+                    <span className="rounded-full bg-m-shiraz px-1.5 text-[10px] leading-[18px] font-semibold text-white tabular-nums">
+                      {count > 99 ? "99+" : count}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </nav>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <MIconButton label="Recherche multilingue (Ctrl K)" data-tour="header-search" onClick={() => navigate("/recherche")}>
+              <Search />
+            </MIconButton>
+            <ThemeToggle />
+            <UserMenu />
+          </div>
+        </header>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-5 pt-[max(env(safe-area-inset-top),20px)] pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pt-8 lg:pb-12">
-          <MainHeader title={title} alertCount={counts?.alertes} onAlerts={() => go({ type: "alertes" })} />
-          <OfflineBanner />
-          <PageChromeContext.Provider value={{ titleInShell: true }}>{children}</PageChromeContext.Provider>
+        <OfflineBanner />
+
+        <div className="flex items-start gap-5">
+          {showSources && (
+            <aside className="sticky top-6 hidden max-h-[calc(100svh-48px)] w-[300px] shrink-0 lg:flex">
+              <SourcesPanel active={active} counts={counts} onNavigate={go} />
+            </aside>
+          )}
+          <main className="flex min-w-0 flex-1 flex-col gap-6">{children}</main>
         </div>
       </div>
 
@@ -111,38 +173,39 @@ export function MainLayout({ active, onSelectView, counts, children }: MainLayou
       <MDock
         className="lg:hidden"
         items={[
-          { key: "today", label: "Pour toi", icon: Home, active: isSameView(active, { type: "today" }), badge: counts?.today, onClick: () => go({ type: "today" }) },
+          { key: "today", label: "Aujourd’hui", icon: Home, active: isSameView(active, { type: "today" }), badge: counts?.today, onClick: () => go({ type: "today" }) },
           { key: "defilement", label: "Mode défilement", icon: Clapperboard, onClick: openScroller },
-          { key: "later", label: "À lire plus tard", icon: Bookmark, active: isSameView(active, { type: "later" }), onClick: () => go({ type: "later" }) },
+          { key: "alertes", label: "Alertes", icon: Bell, active: isSameView(active, { type: "alertes" }), badge: counts?.alertes, onClick: () => go({ type: "alertes" }) },
           { key: "dossiers", label: "Enquêtes", icon: FolderSearch, active: isSameView(active, { type: "dossiers" }), onClick: () => go({ type: "dossiers" }) },
           {
             key: "plus",
-            label: "Menu",
+            label: "Menu et sources",
             icon: LayoutGrid,
-            active: drawerOpen || !["today", "later", "dossiers"].includes(active.type),
+            active: drawerOpen || !["today", "alertes", "dossiers"].includes(active.type),
             onClick: () => setDrawerOpen(true),
           },
         ]}
       />
 
-      {/* Tiroir (mobile / tablette) */}
+      {/* Tiroir (mobile / tablette) : navigation complète + sources */}
       <div className={cn("fixed inset-0 z-40 lg:hidden", drawerOpen ? "pointer-events-auto" : "pointer-events-none")} aria-hidden={!drawerOpen}>
         <div
-          className={cn("absolute inset-0 bg-black/25 transition-opacity", drawerOpen ? "opacity-100" : "opacity-0")}
+          className={cn("absolute inset-0 bg-black/40 transition-opacity", drawerOpen ? "opacity-100" : "opacity-0")}
           onClick={() => setDrawerOpen(false)}
         />
         <div
           className={cn(
-            "absolute top-3 bottom-3 left-3 w-[min(300px,calc(100vw-24px))] transition-transform duration-300 ease-out",
+            "absolute top-3 bottom-3 left-3 flex w-[min(320px,calc(100vw-24px))] transition-transform duration-300 ease-out",
             drawerOpen ? "translate-x-0" : "-translate-x-[110%]"
           )}
         >
-          <SidebarPanel
+          <SourcesPanel
             active={active}
             counts={counts}
             onNavigate={goFromDrawer}
             onClose={() => setDrawerOpen(false)}
-            className="rounded-[24px] bg-m-surface px-3 py-4 shadow-[var(--m-float-shadow)]"
+            withNav
+            className="shadow-[var(--m-float-shadow)]"
           />
         </div>
       </div>
@@ -150,40 +213,11 @@ export function MainLayout({ active, onSelectView, counts, children }: MainLayou
   )
 }
 
-/* ------------------------------------------------------------------ */
-/* Header                                                              */
-/* ------------------------------------------------------------------ */
-
-function MainHeader({ title, alertCount, onAlerts }: { title: string; alertCount?: number; onAlerts: () => void }) {
-  const navigate = useNavigate()
-  const date = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })
-  return (
-    <header className="flex items-center gap-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-[12px] text-m-soft first-letter:uppercase">{date}</p>
-        <h1 className="mt-0.5 truncate text-[26px] leading-tight font-bold tracking-[-0.02em] lg:text-[30px]">{title}</h1>
-      </div>
-      <MIconButton label="Recherche multilingue (Ctrl K)" data-tour="header-search" onClick={() => navigate("/recherche")}>
-        <Search />
-      </MIconButton>
-      <span className="relative">
-        <MIconButton label="Alertes" onClick={onAlerts}>
-          <Bell />
-        </MIconButton>
-        {!!alertCount && alertCount > 0 && (
-          <span className="pointer-events-none absolute top-2 right-2.5 size-2 rounded-full bg-m-love ring-2 ring-white" />
-        )}
-      </span>
-      <UserMenu />
-    </header>
-  )
-}
-
 function OfflineBanner() {
   const online = useOnline()
   if (online) return null
   return (
-    <div role="status" className="flex items-center gap-3 rounded-[20px] bg-m-ink px-5 py-3 text-sm text-white">
+    <div role="status" className="flex items-center gap-3 rounded-[20px] bg-m-surface px-5 py-3 text-sm text-m-ink shadow-[var(--m-card-shadow)]">
       <WifiOff className="size-4 shrink-0" />
       Tu es hors ligne. Les articles déjà chargés restent consultables ; le reste se mettra à jour au retour de la connexion.
     </div>
@@ -222,7 +256,7 @@ function UserMenu() {
             data-tour="user-menu"
             className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-m-ink/40"
           >
-            <MAvatar name={user?.pseudo} className="size-11 bg-m-ink text-[13px] text-white" />
+            <MAvatar name={user?.pseudo} className="size-11 text-[13px]" />
           </button>
         }
       />
@@ -277,24 +311,10 @@ function UserMenu() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Sidebar                                                             */
+/* Panneau « Mes sources »                                             */
 /* ------------------------------------------------------------------ */
 
-const PRIMARY_NAV: { view: ActiveNav; label: string; icon: typeof Inbox; countKey?: keyof NavCounts }[] = [
-  { view: { type: "today" }, label: "Aujourd’hui", icon: Inbox, countKey: "today" },
-  { view: { type: "later" }, label: "À lire plus tard", icon: Clock, countKey: "later" },
-  { view: { type: "annotated" }, label: "Annotées", icon: Bookmark, countKey: "annotated" },
-  { view: { type: "alertes" }, label: "Alertes", icon: Bell, countKey: "alertes" },
-  { view: { type: "dossiers" }, label: "Enquêtes", icon: FolderSearch, countKey: "dossiers" },
-]
-
-const SECONDARY_NAV: { view: ActiveNav; label: string; icon: typeof Inbox }[] = [
-  { view: { type: "recherche" }, label: "Recherche multilingue", icon: Languages },
-  { view: { type: "dashboard" }, label: "Tableau de bord", icon: Gauge },
-  { view: { type: "marches" }, label: "Marchés", icon: LineChart },
-]
-
-function NavItem({
+function PanelRow({
   active,
   icon: Icon,
   label,
@@ -316,17 +336,17 @@ function NavItem({
       data-tour={tourId}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-11 w-full cursor-pointer items-center gap-3 rounded-full px-4 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/40",
-        active ? "bg-m-ink text-white" : "text-m-ink hover:bg-m-surface/70"
+        "flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-[12px] px-3 text-left text-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/30",
+        active ? "bg-m-ink text-m-bg" : "bg-m-surface-2 text-m-ink shadow-[inset_0_0_0_1px_var(--color-m-line)] hover:bg-m-surface-3"
       )}
     >
-      <Icon className={cn("size-[18px] shrink-0", active ? "text-white" : "text-m-soft")} />
+      <Icon className={cn("size-4 shrink-0", active ? "text-m-bg" : "text-m-soft")} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined && count > 0 && (
         <span
           className={cn(
-            "min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums",
-            active ? "bg-white/20 text-white" : "bg-m-surface text-m-soft"
+            "rounded-full px-2 py-0.5 text-[11px] tabular-nums",
+            active ? "bg-m-bg/20 text-m-bg" : "bg-m-surface-4 text-m-ink"
           )}
         >
           {count > 999 ? "999+" : count}
@@ -336,17 +356,20 @@ function NavItem({
   )
 }
 
-function SidebarPanel({
+function SourcesPanel({
   active,
   counts,
   onNavigate,
   onClose,
+  withNav = false,
   className,
 }: {
   active: ActiveNav
   counts?: NavCounts
   onNavigate: (view: ActiveNav) => void
   onClose?: () => void
+  /** Ajoute les onglets principaux (tiroir mobile). */
+  withNav?: boolean
   className?: string
 }) {
   const [feedSearch, setFeedSearch] = useState("")
@@ -401,30 +424,46 @@ function SidebarPanel({
 
   return (
     <nav
-      aria-label="Navigation principale"
-      className={cn(
-        "flex h-full flex-col overflow-hidden",
-        className
-      )}
+      aria-label={withNav ? "Menu" : "Mes sources"}
+      className={cn("flex w-full flex-col overflow-hidden rounded-[20px] bg-m-surface p-[18px] shadow-[var(--m-card-shadow)]", className)}
     >
-      {/* Marque */}
-      <div className="flex h-[52px] shrink-0 items-center gap-2.5 px-4">
-        <BrandMark className="flex-1" />
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fermer le menu"
-            className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-m-surface-3 text-m-ink"
-          >
-            <X className="size-4" />
-          </button>
-        )}
-      </div>
+      {withNav && (
+        <div className="mb-4 flex items-center gap-2.5">
+          <BrandMark className="flex-1" />
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fermer le menu"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-m-surface-2 text-m-ink"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+      )}
 
-      <div className="mt-4 flex flex-col gap-1">
-        {PRIMARY_NAV.map((item) => (
-          <NavItem
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      {withNav && (
+        <div className="mb-4 flex flex-col gap-2">
+          {APP_NAV.map((item) => (
+            <PanelRow
+              key={item.view.type}
+              active={isSameView(active, item.view)}
+              icon={item.icon}
+              label={item.label}
+              count={item.countKey ? counts?.[item.countKey] : undefined}
+              onClick={() => onNavigate(item.view)}
+              tourId={`nav-${item.view.type}`}
+            />
+          ))}
+        </div>
+      )}
+
+      <p className="mb-2 text-[16px]">Ma bibliothèque</p>
+      <div className="flex flex-col gap-2">
+        {LIBRARY_NAV.map((item) => (
+          <PanelRow
             key={item.view.type}
             active={isSameView(active, item.view)}
             icon={item.icon}
@@ -434,40 +473,26 @@ function SidebarPanel({
             tourId={`nav-${item.view.type}`}
           />
         ))}
-        <div className="mx-4 my-2 h-px bg-m-ink/8" />
-        <div data-tour="nav-secondary" className="flex flex-col gap-0.5">
-          {SECONDARY_NAV.map((item) => (
-            <NavItem
-              key={item.view.type}
-              active={isSameView(active, item.view)}
-              icon={item.icon}
-              label={item.label}
-              onClick={() => onNavigate(item.view)}
-            />
-          ))}
-        </div>
       </div>
 
       {/* Flux suivis */}
-      <div data-tour="flux-list" className="mt-4 shrink-0 px-1">
-      <div className="flex items-center justify-between px-2">
+      <div data-tour="flux-list" className="mt-5">
+      <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={() => onNavigate({ type: "gestion" })}
-          title="Gérer mes flux"
-          className={cn(
-            "cursor-pointer text-[13px] font-semibold hover:text-m-ink",
-            active.type === "gestion" ? "text-m-ink underline underline-offset-4" : "text-m-muted"
-          )}
+          title="Gérer mes sources"
+          className={cn("flex cursor-pointer items-center gap-2 text-[16px] hover:opacity-80", active.type === "gestion" && "underline underline-offset-4")}
         >
-          Flux suivis · {feeds.length}
+          Mes sources
+          <span className="rounded-full bg-m-surface-4 px-2 py-0.5 text-[11px] tabular-nums">{feeds.length}</span>
         </button>
         <button
           type="button"
           onClick={() => setAddOpen(true)}
           aria-label="Ajouter un flux"
           data-tour="flux-add"
-          className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-m-ink text-white transition hover:opacity-90"
+          className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-m-shiraz text-white transition hover:opacity-90"
         >
           <Plus className="size-4" />
         </button>
@@ -479,17 +504,17 @@ function SidebarPanel({
           value={feedSearch}
           onChange={(e) => setFeedSearch(e.target.value)}
           placeholder="Filtrer les flux…"
-          className="h-10 w-full rounded-full bg-m-surface pr-3 pl-9 text-[13px] shadow-[0_1px_2px_rgba(0,0,0,0.04)] outline-none placeholder:text-m-muted focus-visible:ring-2 focus-visible:ring-m-ink/30"
+          className="h-10 w-full rounded-full bg-m-surface-2 pr-3 pl-9 text-[13px] text-m-ink shadow-[inset_0_0_0_1px_var(--color-m-line)] outline-none placeholder:text-m-muted focus-visible:ring-2 focus-visible:ring-m-ink/30"
         />
       </div>
       </div>
 
-      <div className="m-fade-top mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pt-3 pb-4">
+      <div className="pt-3">
         {feeds.length === 0 && (
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="w-full cursor-pointer rounded-[16px] bg-m-surface p-4 text-left text-[13px] text-m-soft hover:bg-m-surface-2"
+            className="w-full cursor-pointer rounded-[12px] bg-m-surface-2 p-4 text-left text-[13px] text-m-soft hover:bg-m-surface-3"
           >
             Aucun flux suivi pour l’instant. <span className="font-medium text-m-ink">Ajoute ta première source →</span>
           </button>
@@ -522,7 +547,7 @@ function SidebarPanel({
                         title={feed.nom}
                         className={cn(
                           "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-full pr-9 pl-3 text-left text-[13px] transition-colors",
-                          isActive ? "bg-m-surface font-medium text-m-ink shadow-[0_1px_2px_rgba(0,0,0,0.05)]" : "text-m-body hover:bg-m-surface/70"
+                          isActive ? "bg-m-surface-4 font-medium text-m-ink" : "text-m-body hover:bg-m-surface-2"
                         )}
                       >
                         {feed.logo ? (
@@ -540,7 +565,7 @@ function SidebarPanel({
                             <button
                               type="button"
                               aria-label={`Actions pour ${feed.nom}`}
-                              className="absolute top-1/2 right-1 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-m-soft opacity-100 transition-opacity hover:bg-m-surface-3 hover:text-m-ink data-popup-open:opacity-100 lg:opacity-0 lg:group-hover/feed:opacity-100"
+                              className="absolute top-1/2 right-1 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-m-soft opacity-100 transition-opacity hover:bg-m-surface-4 hover:text-m-ink data-popup-open:opacity-100 lg:opacity-0 lg:group-hover/feed:opacity-100"
                             >
                               <MoreHorizontal className="size-4" />
                             </button>
@@ -569,6 +594,7 @@ function SidebarPanel({
             </div>
           )
         })}
+      </div>
       </div>
 
       <AddFluxDialog

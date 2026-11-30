@@ -20,19 +20,25 @@ const CARD_TONES: Record<CardTone, string> = {
   white: "bg-m-surface text-m-ink shadow-[var(--m-card-shadow)]",
   dark: "bg-m-feature text-white",
   ink: "bg-m-ink text-m-bg",
-  panel: "bg-m-panel text-m-ink",
+  panel: "bg-m-surface text-m-ink shadow-[var(--m-card-shadow)]",
   surface: "bg-m-surface-2 text-m-ink",
 }
 
 export function MCard({
   tone = "white",
+  reveal = true,
   className,
   children,
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & { tone?: CardTone }) {
+}: React.HTMLAttributes<HTMLDivElement> & { tone?: CardTone; reveal?: boolean }) {
   return (
     <section
-      className={cn("relative flex min-w-0 flex-col overflow-hidden rounded-[24px] p-5 sm:p-6", CARD_TONES[tone], className)}
+      className={cn(
+        "relative flex min-w-0 flex-col overflow-hidden rounded-[20px] p-5 sm:p-6",
+        reveal && "m-scroll-reveal",
+        CARD_TONES[tone],
+        className
+      )}
       {...props}
     >
       {children}
@@ -142,7 +148,7 @@ export const MIconButton = React.forwardRef<
       className={cn(
         "flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/40 [&_svg]:size-[18px]",
         size === "md" ? "size-11" : "size-9 [&_svg]:size-4",
-        tone === "soft" && "bg-m-surface/80 text-m-ink shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:bg-m-surface",
+        tone === "soft" && "bg-m-surface text-m-ink shadow-[var(--m-card-shadow)] hover:bg-m-surface-2",
         tone === "white" && "bg-m-surface text-m-ink shadow-[inset_0_0_0_1px_var(--color-m-line)] hover:bg-m-surface-2",
         tone === "glass" && "bg-white/25 text-white backdrop-blur-md hover:bg-white/35",
         className
@@ -181,10 +187,7 @@ export function MSegmented<T extends string>({
   return (
     <div
       role="tablist"
-      className={cn(
-        "flex items-center gap-2 [.v2-dark_&]:gap-0.5 [.v2-dark_&]:rounded-full [.v2-dark_&]:bg-m-surface [.v2-dark_&]:p-[5px] [.v2-dark_&]:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]",
-        className
-      )}
+      className={cn("flex items-center gap-0.5 rounded-full bg-m-surface p-[5px] shadow-[var(--m-card-shadow)]", className)}
     >
       {items.map((item) => {
         const active = item.value === value
@@ -197,9 +200,7 @@ export function MSegmented<T extends string>({
             onClick={() => onChange(item.value)}
             className={cn(
               "flex h-[38px] cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/40",
-              active
-                ? "bg-m-ink text-m-bg [.v2-dark_&]:bg-m-surface-4 [.v2-dark_&]:text-m-ink"
-                : "bg-m-surface text-m-strong shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:text-m-ink [.v2-dark_&]:bg-transparent [.v2-dark_&]:text-m-soft [.v2-dark_&]:shadow-none",
+              active ? "bg-m-surface-4 text-m-ink" : "text-m-soft hover:text-m-ink",
               itemClassName
             )}
           >
@@ -259,12 +260,12 @@ export function MHero({
     const [lead, ...rest] = raw.split(", ")
     titleNode = (
       <>
-        {lead}, <span className="text-[#a9a6d6]">{rest.join(", ")}</span>
+        {lead}, <span className="text-m-name">{rest.join(", ")}</span>
       </>
     )
   }
   return (
-    <section className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+    <section className="m-scroll-reveal flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0">
         <h1 className="text-[30px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[34px]">{titleNode}</h1>
         {cleanSubtitle && <p className="mt-2 text-[14px] text-m-soft">{cleanSubtitle}</p>}
@@ -272,7 +273,7 @@ export function MHero({
       {stats && stats.length > 0 && (
         <dl className="flex flex-wrap gap-x-9 gap-y-4">
           {stats.map((s) => (
-            <div key={s.label} className="flex flex-col items-end">
+            <div key={s.label} className="flex flex-col items-start sm:items-end">
               <dd className="text-[40px] leading-none font-medium tracking-[-0.03em] tabular-nums sm:text-[46px]">{s.value}</dd>
               <dt className="mt-1.5 text-[13px] text-m-body">{s.label}</dt>
             </div>
@@ -515,7 +516,7 @@ export function MAvatar({ name, className }: { name?: string | null; className?:
   return (
     <span
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-full bg-m-avatar text-[11px] font-semibold text-m-ink [.v2-dark_&]:text-[#1b1b1e]",
+        "flex size-8 shrink-0 items-center justify-center rounded-full bg-m-avatar text-[11px] font-semibold text-[#1b1b1e]",
         className
       )}
     >
@@ -561,9 +562,7 @@ export function MDock({ items, className }: { items: DockItem[]; className?: str
           aria-current={active ? "page" : undefined}
           className={cn(
             "relative flex size-12 cursor-pointer items-center justify-center rounded-full transition-[background-color,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-m-ink/40",
-            active
-              ? "bg-m-lime text-m-ink shadow-[inset_0_0_0_2px_var(--color-m-surface),0_0_16px_rgba(60,190,100,0.45)] [.v2-dark_&]:bg-white [.v2-dark_&]:text-[#111] [.v2-dark_&]:shadow-none"
-              : "bg-m-surface-3 text-m-ink hover:bg-m-surface-4"
+            active ? "bg-m-ink text-m-bg" : "bg-m-surface-2 text-m-ink hover:bg-m-surface-3"
           )}
         >
           <Icon className="size-[19px]" />

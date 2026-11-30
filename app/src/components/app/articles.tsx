@@ -83,7 +83,7 @@ export function ReactionBar({
             aria-label={label}
             title={label}
             onClick={() => handlers.onReact(article, active ? null : value, source)}
-            className={cn(PILL_BTN, active && "border-m-ink bg-m-ink text-white hover:bg-m-ink")}
+            className={cn(PILL_BTN, active && "border-m-ink bg-m-ink text-m-bg hover:bg-m-ink")}
           >
             <Icon className={cn(active && value === "aime" && "fill-m-love text-m-love")} />
           </button>
@@ -96,7 +96,7 @@ export function ReactionBar({
         aria-label={article.savedForLater ? "Retirer de « À lire plus tard »" : "À lire plus tard"}
         title={article.savedForLater ? "Retirer de « À lire plus tard »" : "À lire plus tard"}
         onClick={(e) => handlers.onToggleSaved(article.id_article, e)}
-        className={cn(PILL_BTN, article.savedForLater && "border-m-ink bg-m-ink text-white hover:bg-m-ink")}
+        className={cn(PILL_BTN, article.savedForLater && "border-m-ink bg-m-ink text-m-bg hover:bg-m-ink")}
       >
         <Bookmark className={cn(article.savedForLater && "fill-current")} />
       </button>
@@ -114,20 +114,20 @@ export function ReactionBar({
 export function ArticleCard({
   article,
   handlers,
-  revealDelay = 0,
   className,
+  tourId,
 }: {
   article: DisplayArticle
   handlers: ArticleHandlers
-  revealDelay?: number
   className?: string
+  tourId?: string
 }) {
   const { onOpen, onToggleRead, openNoteId, onOpenNoteChange, noteDraft, onNoteDraftChange, onSaveAnnotation } = handlers
   const noteOpen = openNoteId === article.id_article
 
   if (article.reaction === "pas_interesse") {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-[24px] bg-m-surface/70 px-5 py-4 text-[13px] text-m-soft">
+      <div className="flex items-center justify-between gap-3 rounded-[20px] bg-m-surface-2 px-5 py-4 text-[13px] text-m-soft">
         <span className="min-w-0">Article masqué : on t’en proposera moins de ce genre.</span>
         <button
           type="button"
@@ -142,8 +142,8 @@ export function ArticleCard({
 
   return (
     <article
-      className={cn("m-reveal flex min-w-0 flex-col rounded-[24px] bg-m-surface p-3.5 shadow-[var(--m-card-shadow)] sm:p-4", className)}
-      style={{ animationDelay: `${revealDelay}ms` }}
+      data-tour={tourId}
+      className={cn("m-scroll-reveal flex min-w-0 flex-col rounded-[20px] bg-m-surface p-3.5 shadow-[var(--m-card-shadow)] sm:p-4", className)}
     >
       <header className="flex items-center gap-2.5">
         <SourceAvatar name={article.feedName || "Source"} logo={article.feedLogo} />
@@ -271,10 +271,11 @@ function Deck({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-[18px] font-bold">À la une</h2>
+        <h2 className="text-[18px] font-semibold">À la une</h2>
         {onOpenScroller && (
           <button
             type="button"
+            data-tour="scroller-open"
             onClick={onOpenScroller}
             className="flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold text-m-ink hover:opacity-70"
           >
@@ -284,7 +285,7 @@ function Deck({
       </div>
       <div className="relative">
         {third && (
-          <div aria-hidden className="mx-9 flex h-[56px] items-start gap-2 rounded-t-[22px] bg-m-surface/55 px-3.5 pt-2.5 text-[13px] text-m-muted">
+          <div aria-hidden className="m-scroll-reveal mx-9 flex h-[56px] items-start gap-2 rounded-t-[20px] bg-m-surface/50 px-3.5 pt-2.5 text-[13px] text-m-muted shadow-[var(--m-card-shadow)]">
             <SourceAvatar name={third.feedName} logo={third.feedLogo} className="size-7 text-[9px] opacity-50" />
             <span className="truncate pt-1">{third.feedName}</span>
           </div>
@@ -293,7 +294,7 @@ function Deck({
           <div
             aria-hidden
             className={cn(
-              "mx-[18px] flex h-[56px] items-start gap-2 rounded-t-[22px] bg-m-surface/80 px-3.5 pt-2.5 text-[13px] text-m-soft",
+              "m-scroll-reveal mx-[18px] flex h-[56px] items-start gap-2 rounded-t-[20px] bg-m-surface/75 px-3.5 pt-2.5 text-[13px] text-m-soft shadow-[var(--m-card-shadow)]",
               third && "-mt-7"
             )}
           >
@@ -302,7 +303,7 @@ function Deck({
           </div>
         )}
         <div className={cn("relative", second && "-mt-6")}>
-          <ArticleCard article={first} handlers={handlers} className="shadow-[0_12px_30px_rgba(40,70,50,0.12)]" />
+          <ArticleCard article={first} handlers={handlers} tourId="article-reactions" className="shadow-[var(--m-float-shadow)]" />
         </div>
       </div>
     </section>
@@ -313,7 +314,7 @@ function Deck({
 /* Fil (une colonne centrée) + défilement infini                       */
 /* ------------------------------------------------------------------ */
 
-const COLUMN = "mx-auto flex w-full max-w-[600px] flex-col gap-4"
+const COLUMN = "flex w-full max-w-[720px] flex-col gap-4"
 
 /** Déclenche `onReveal` quand le bas de la liste approche du viewport. */
 function RevealSentinel({ onReveal, active }: { onReveal: () => void; active: boolean }) {
@@ -341,7 +342,6 @@ export function ArticleGrid({
   hasMore,
   onReveal,
   groupByDate = false,
-  step = 12,
   empty,
   toolbar,
   deck = false,
@@ -361,12 +361,11 @@ export function ArticleGrid({
   deck?: boolean
   onOpenScroller?: () => void
 }) {
-  const delay = (i: number) => (i % step) * 40
 
   let body: React.ReactNode
   if (loading && articles.length === 0) {
     body = Array.from({ length: 3 }, (_, i) => (
-      <div key={i} className="flex flex-col gap-3 rounded-[24px] bg-m-surface p-4">
+      <div key={i} className="flex flex-col gap-3 rounded-[20px] bg-m-surface p-4 shadow-[var(--m-card-shadow)]">
         <div className="flex items-center gap-2.5">
           <MSkeleton className="size-10 rounded-full" />
           <MSkeleton className="h-4 w-1/3" />
@@ -378,13 +377,12 @@ export function ArticleGrid({
   } else if (articles.length === 0) {
     body = empty
   } else if (groupByDate) {
-    body = groupByDateSection(articles).map((group, gi, all) => {
-      const offset = all.slice(0, gi).reduce((n, g) => n + g.items.length, 0)
+    body = groupByDateSection(articles).map((group) => {
       return (
         <section key={group.label} className="flex flex-col gap-4">
-          <h2 className="pt-2 text-[18px] font-bold first-letter:uppercase">{group.label}</h2>
-          {group.items.map((a, i) => (
-            <ArticleCard key={a.id_article} article={a} handlers={handlers} revealDelay={delay(offset + i)} />
+          <h2 className="pt-2 text-[18px] font-semibold first-letter:uppercase">{group.label}</h2>
+          {group.items.map((a) => (
+            <ArticleCard key={a.id_article} article={a} handlers={handlers} />
           ))}
         </section>
       )
@@ -393,14 +391,14 @@ export function ArticleGrid({
     body = (
       <>
         <Deck articles={articles.slice(0, 3)} handlers={handlers} onOpenScroller={onOpenScroller} />
-        {articles.length > 1 && <h2 className="pt-4 text-[18px] font-bold">Tous les articles</h2>}
-        {articles.slice(1).map((a, i) => (
-          <ArticleCard key={a.id_article} article={a} handlers={handlers} revealDelay={delay(i)} />
+        {articles.length > 1 && <h2 className="pt-4 text-[18px] font-semibold">Tous les articles</h2>}
+        {articles.slice(1).map((a) => (
+          <ArticleCard key={a.id_article} article={a} handlers={handlers} />
         ))}
       </>
     )
   } else {
-    body = articles.map((a, i) => <ArticleCard key={a.id_article} article={a} handlers={handlers} revealDelay={delay(i)} />)
+    body = articles.map((a) => <ArticleCard key={a.id_article} article={a} handlers={handlers} />)
   }
 
   return (
@@ -440,7 +438,11 @@ export function FilterChips<T extends string>({
   items: { value: T; label: string }[]
 }) {
   return (
-    <div role="tablist" aria-label="Filtrer" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
+    <div
+      role="tablist"
+      aria-label="Filtrer"
+      className="flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-m-surface p-[5px] shadow-[var(--m-card-shadow)] [scrollbar-width:none]"
+    >
       {items.map((item) => {
         const active = item.value === value
         return (
@@ -451,8 +453,8 @@ export function FilterChips<T extends string>({
             aria-selected={active}
             onClick={() => onChange(item.value)}
             className={cn(
-              "h-[38px] shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/30",
-              active ? "bg-m-ink text-white" : "bg-m-surface text-m-strong shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:text-m-ink"
+              "h-9 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/30",
+              active ? "bg-m-surface-4 text-m-ink" : "text-m-soft hover:text-m-ink"
             )}
           >
             {item.label}

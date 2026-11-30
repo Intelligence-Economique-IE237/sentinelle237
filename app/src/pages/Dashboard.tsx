@@ -21,6 +21,7 @@ import { MarchesView } from "@/components/MarchesView"
 import { DossierFormDialog } from "@/components/DossierFormDialog"
 import { LinkToDossierDialog } from "@/components/LinkToDossierDialog"
 import { RevuesDialog } from "@/components/RevuesDialog"
+import { useAuth } from "@/context/AuthContext"
 import { MainLayout } from "@/components/app/MainLayout"
 import { ArticleGrid, FilterChips, type ArticleHandlers } from "@/components/app/articles"
 import { ArticleReader } from "@/components/app/ArticleReader"
@@ -234,6 +235,7 @@ export default function Dashboard() {
   // prochain refetch, et retombent sur la valeur serveur sinon.
   const [localReadOverrides, setLocalReadOverrides] = useState<Record<string, boolean>>({})
   const [localAnnotations, setLocalAnnotations] = useState<Record<string, string | null>>({})
+  const { user } = useAuth()
   const [localFavoris, setLocalFavoris] = useState<Record<string, boolean>>({})
   const [localReactions, setLocalReactions] = useState<Record<string, ReactionArticle | null>>({})
 
@@ -614,11 +616,19 @@ export default function Dashboard() {
   const meta = VIEW_META[selected.type]
   const hero = (() => {
     switch (selected.type) {
-      case "today":
+      case "today": {
+        const date = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })
+        const n = todayArticles.length
         return {
-          title: "Aujourd’hui",
-          subtitle: "",
+          title: user?.pseudo ? `Bienvenue, ${user.pseudo}` : "Aujourd’hui",
+          subtitle: `${date.charAt(0).toUpperCase()}${date.slice(1)} · ${n} article${n > 1 ? "s" : ""} publié${n > 1 ? "s" : ""} aujourd’hui`,
+          stats: [
+            { value: counts.today, label: "Non lus", dot: "" },
+            { value: feeds.length, label: "Flux suivis", dot: "" },
+            { value: favorisTotal, label: "À lire plus tard", dot: "" },
+          ],
         }
+      }
       case "feed":
         return {
           title: `${feedName}.`,

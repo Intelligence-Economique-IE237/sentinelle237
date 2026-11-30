@@ -261,7 +261,7 @@ export function Tour({
         )}
 
         <div className="mt-4 h-1 overflow-hidden rounded-full bg-m-surface-3" aria-hidden="true">
-          <div className="h-full rounded-full bg-m-lime transition-[width] duration-300" style={{ width: `${progress}%` }} />
+          <div className="h-full rounded-full bg-m-shiraz transition-[width] duration-300" style={{ width: `${progress}%` }} />
         </div>
 
         <div className="mt-4 flex items-center gap-2">
@@ -274,7 +274,7 @@ export function Tour({
               <ArrowLeft className="size-3.5!" /> Précédent
             </MButton>
           )}
-          <MButton size="sm" variant={isLast ? "lime" : "dark"} onClick={primary} className="ml-auto">
+          <MButton size="sm" onClick={primary} className="ml-auto">
             {index === 0 ? "Commencer la visite" : isLast ? "Terminer" : interactive ? "Le faire pour moi" : "Suivant"}
             {!isLast && <ArrowRight className="size-3.5!" />}
           </MButton>

@@ -7,9 +7,13 @@ import {
   Check,
   Compass,
   FolderSearch,
+  Heart,
+  Monitor,
+  Moon,
   Newspaper,
   Rss,
   Sparkles,
+  Sun,
 } from "lucide-react"
 import { BrandMark } from "@/components/app/BrandMark"
 import { MBackground, MButton, MEmpty, MField, MInput, MPill, MSegmented, MSkeleton } from "@/components/mira/mira"
@@ -28,8 +32,9 @@ import {
 } from "@/lib/api/types"
 import { enablePush, getPushSupport, PushPermissionError } from "@/lib/push"
 import { cn } from "@/lib/utils"
+import { useTheme, type ThemePreference } from "@/lib/theme"
 
-const STEPS = ["bienvenue", "interets", "sources", "alerte", "notifications", "fin"] as const
+const STEPS = ["bienvenue", "interets", "sources", "alerte", "notifications", "apparence", "fin"] as const
 type Step = (typeof STEPS)[number]
 
 const ZONE_LABELS: Record<FluxZone, string> = {
@@ -52,6 +57,12 @@ const ALERTE_SUGGESTIONS = [
 
 const PRESELECTION = 6
 
+const THEME_CHOICES: { value: ThemePreference; label: string; hint: string; icon: typeof Sun }[] = [
+  { value: "system", label: "Automatique", hint: "Suit le réglage de ton appareil.", icon: Monitor },
+  { value: "light", label: "Jour", hint: "Fond clair, idéal en journée.", icon: Sun },
+  { value: "dark", label: "Nuit", hint: "Fond sombre, plus doux le soir.", icon: Moon },
+]
+
 export type OnboardingResult = { startTour: boolean }
 
 /** Parcours d'accueil d'un nouveau compte, affiché en plein écran au premier passage. */
@@ -64,6 +75,7 @@ export function Onboarding({
 }) {
   const cache = useCache()
   const [step, setStep] = useState<Step>("bienvenue")
+  const theme = useTheme()
   const stepIndex = STEPS.indexOf(step)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [finishing, setFinishing] = useState(false)
@@ -221,7 +233,7 @@ export function Onboarding({
                 key={s}
                 className={cn(
                   "h-1.5 rounded-full transition-all duration-300",
-                  i === stepIndex ? "w-7 bg-m-shiraz" : i < stepIndex ? "w-3 bg-m-green" : "w-3 bg-m-ink/15"
+                  i === stepIndex ? "w-7 bg-m-shiraz" : i < stepIndex ? "w-3 bg-m-shiraz/45" : "w-3 bg-m-ink/15"
                 )}
               />
             ))}
@@ -238,17 +250,18 @@ export function Onboarding({
             <Section
               headingRef={headingRef}
               kicker="Bienvenue"
-              title={`Bonjour ${prenom}.`}
+              title={`Bonjour, ${prenom}`}
               subtitle="Préparons ta veille."
             >
               <p className="text-[15px] leading-[1.55] text-m-soft">
                 Sentinelle237 rassemble tes sources d’information, surveille les sujets qui comptent pour toi et
                 t’aide à mener tes enquêtes. Trois minutes suffisent pour démarrer.
               </p>
-              <div className="mt-6 grid gap-2.5 sm:grid-cols-3">
-                <Feature icon={Newspaper} title="Un seul fil" text="Tous tes sites et flux RSS au même endroit." tone="bg-m-sand" />
-                <Feature icon={Bell} title="Des alertes" text="Un mot-clé, et Sentinelle cherche pour toi." tone="bg-m-lime-soft" />
-                <Feature icon={FolderSearch} title="Des enquêtes" text="Alertes et sources réunies par sujet." tone="bg-m-peach" />
+              <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
+                <Feature icon={Newspaper} title="Un seul fil" text="Tous tes sites et flux RSS au même endroit, en cartes ou en mode défilement." tone="bg-[#3d7bfa] text-white" />
+                <Feature icon={Heart} title="Tes réactions" text="J’aime, Pertinent, Pas intéressé : Sentinelle apprend tes goûts." tone="bg-m-pink text-white" />
+                <Feature icon={Bell} title="Des alertes" text="Un mot-clé, et Sentinelle cherche pour toi." tone="bg-[#f5b82e] text-[#1b1b1e]" />
+                <Feature icon={FolderSearch} title="Des enquêtes" text="Alertes et sources réunies par sujet." tone="bg-m-violet text-white" />
               </div>
               <Footer>
                 <MButton onClick={suivant} className="ml-auto">
@@ -369,7 +382,7 @@ export function Onboarding({
                             <span
                               className={cn(
                                 "flex size-6 shrink-0 items-center justify-center rounded-full",
-                                checked ? "bg-m-lime text-m-ink" : "bg-m-surface shadow-[inset_0_0_0_1.5px_var(--color-m-surface-4)]"
+                                checked ? "bg-m-shiraz text-white" : "bg-m-surface shadow-[inset_0_0_0_1.5px_var(--color-m-surface-4)]"
                               )}
                             >
                               {checked && <Check className="size-3.5" strokeWidth={3} />}
@@ -470,7 +483,7 @@ export function Onboarding({
               subtitle="Même application fermée."
             >
               <div className="flex items-start gap-4 rounded-[16px] bg-m-surface-2 p-4">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-m-lime text-m-ink">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-m-shiraz text-white">
                   <BellRing className="size-5" />
                 </span>
                 <p className="text-sm leading-[1.55] text-m-soft">
@@ -495,6 +508,51 @@ export function Onboarding({
             </Section>
           )}
 
+          {step === "apparence" && (
+            <Section
+              headingRef={headingRef}
+              kicker="Étape 5 · Affichage"
+              title="Jour ou nuit ?"
+              subtitle="Tu pourras changer à tout moment."
+            >
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                {THEME_CHOICES.map((choice) => {
+                  const selected = theme.preference === choice.value
+                  return (
+                    <button
+                      key={choice.value}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => theme.setPreference(choice.value)}
+                      className={cn(
+                        "flex cursor-pointer flex-col gap-3 rounded-[16px] p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-shiraz",
+                        selected ? "bg-m-surface-2 shadow-[inset_0_0_0_2px_var(--color-m-shiraz)]" : "bg-m-surface-2 hover:bg-m-surface-3"
+                      )}
+                    >
+                      <ThemePreview kind={choice.value} />
+                      <span className="flex items-center gap-2 text-sm font-medium">
+                        <choice.icon className="size-4 text-m-soft" />
+                        {choice.label}
+                      </span>
+                      <span className="-mt-2 text-[12px] leading-[1.4] text-m-soft">{choice.hint}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="mt-4 text-[13px] text-m-muted">
+                Le bouton soleil / lune en haut de l’écran bascule d’un mode à l’autre.
+              </p>
+              <Footer>
+                <MButton variant="ghost" onClick={precedent}>
+                  <ArrowLeft className="size-3.5!" /> Retour
+                </MButton>
+                <MButton onClick={suivant} className="ml-auto">
+                  Continuer <ArrowRight className="size-3.5!" />
+                </MButton>
+              </Footer>
+            </Section>
+          )}
+
           {step === "fin" && (
             <Section headingRef={headingRef} kicker="C’est prêt" title="Ta veille est en place." subtitle="Bonne lecture.">
               <ul className="flex flex-col gap-2">
@@ -512,7 +570,7 @@ export function Onboarding({
                 <Compass className="mt-0.5 size-5 shrink-0 text-white" />
                 <div>
                   <p className="font-medium">Une visite guidée de 2 minutes ?</p>
-                  <p className="mt-1 text-sm text-white/65">
+                  <p className="mt-1 text-sm text-white/80">
                     On te montre l’interface étape par étape. Tu pourras la relancer depuis le menu de ton compte.
                   </p>
                 </div>
@@ -521,7 +579,7 @@ export function Onboarding({
                 <MButton variant="ghost" onClick={() => terminer(false)} disabled={finishing}>
                   Explorer seul
                 </MButton>
-                <MButton variant="lime" onClick={() => terminer(true)} disabled={finishing} className="ml-auto">
+                <MButton onClick={() => terminer(true)} disabled={finishing} className="ml-auto">
                   <Sparkles className="size-3.5!" /> Lancer la visite guidée
                 </MButton>
               </Footer>
@@ -557,7 +615,7 @@ function Section({
         <span className="block">{title}</span>
         <span className="block text-m-muted">{subtitle}</span>
       </h1>
-      <div className="mt-7 rounded-[28px] bg-m-surface p-5 sm:p-7">{children}</div>
+      <div className="mt-7 rounded-[20px] bg-m-surface p-5 shadow-[var(--m-card-shadow)] sm:p-7">{children}</div>
     </section>
   )
 }
@@ -596,7 +654,7 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
       onClick={onClick}
       className={cn(
         "flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-shiraz",
-        selected ? "bg-m-shiraz text-white" : "bg-m-surface-2 text-m-strong hover:bg-m-surface-3"
+        selected ? "bg-m-ink text-m-bg" : "bg-m-surface text-m-strong shadow-[var(--m-card-shadow)] hover:bg-m-surface-2"
       )}
     >
       {selected && <Check className="size-3.5 text-white" strokeWidth={3} />}
@@ -631,7 +689,7 @@ function Recap({ icon: Icon, done, children }: { icon: typeof Bell; done: boolea
       <span
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-full",
-          done ? "bg-m-lime text-m-ink" : "bg-m-surface-3 text-m-muted"
+          done ? "bg-m-shiraz text-white" : "bg-m-surface-3 text-m-muted"
         )}
       >
         {done ? <Check className="size-4" strokeWidth={3} /> : <Icon className="size-4" />}
@@ -651,4 +709,26 @@ function PushNotice() {
         ? "Les notifications sont disponibles dans la version déployée de l’application."
         : "Ce navigateur ne prend pas en charge les notifications push."
   return <p className="mt-4 rounded-[18px] bg-m-sand px-4 py-2.5 text-[13px]">{text}</p>
+}
+
+/** Miniature d'écran pour le choix jour / nuit (moitié-moitié pour « Automatique »). */
+function ThemePreview({ kind }: { kind: ThemePreference }) {
+  const day = { bg: "#f2f2f5", card: "#ffffff", line: "#dfdfe5", ink: "#111114" }
+  const night = { bg: "#0e0e10", card: "#1b1b1e", line: "#3a3a40", ink: "#f2f2f4" }
+  const pane = (c: typeof day) => (
+    <span className="flex h-full flex-1 flex-col gap-1.5 p-2" style={{ background: c.bg }}>
+      <span className="h-2 w-2/3 rounded-full" style={{ background: c.ink, opacity: 0.85 }} />
+      <span className="flex flex-1 flex-col gap-1 rounded-[6px] p-1.5" style={{ background: c.card }}>
+        <span className="h-1.5 w-full rounded-full" style={{ background: c.line }} />
+        <span className="h-1.5 w-3/4 rounded-full" style={{ background: c.line }} />
+        <span className="mt-auto h-3 w-1/3 rounded-full bg-[#3d7bfa]" />
+      </span>
+    </span>
+  )
+  return (
+    <span aria-hidden className="flex h-20 overflow-hidden rounded-[10px] shadow-[inset_0_0_0_1px_var(--color-m-line)]">
+      {kind !== "dark" && pane(day)}
+      {kind !== "light" && pane(night)}
+    </span>
+  )
 }
