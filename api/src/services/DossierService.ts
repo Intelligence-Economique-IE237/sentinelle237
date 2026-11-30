@@ -1,5 +1,4 @@
 import DossierRepository from "../repositories/DossierRepository";
-import { ARTICLE_COMPLETE } from "../utils/articleMedia";
 import AlerteRepository from "../repositories/AlerteRepository";
 import UserFluxRepository from "../repositories/UserFluxRepository";
 import { db } from "../config/db";
@@ -118,7 +117,7 @@ export default class DossierService {
                 : [],
             fluxIds.length > 0
                 ? db.article.findMany({
-                    where: { flux_id: { in: fluxIds }, ...ARTICLE_COMPLETE },
+                    where: { flux_id: { in: fluxIds } },
                     include: { flux: { select: { nom: true } } },
                 })
                 : [],
