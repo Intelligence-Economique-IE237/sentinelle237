@@ -1,32 +1,12 @@
-import { Prisma } from "@prisma/client";
 import { extractText } from "./sanitize";
 
 /**
- * Règles de qualité éditoriale de Sentinelle :
- * - un article n'est publié que s'il a une image ET une description ;
- * - un flux n'est visible que s'il a un logo.
- * Avant d'écarter un article, on tente de récupérer l'image et la description
- * depuis la page de l'article (balises Open Graph), et le logo depuis le site.
+ * Récupération des médias manquants : image et description d'un article depuis sa page
+ * (balises Open Graph), logo d'un flux depuis son site.
  */
 
 /** Longueur minimale d'une description pour qu'elle compte. */
 export const MIN_DESCRIPTION_LENGTH = 30;
-
-/** Flux affichables : avec un logo. */
-export const FLUX_WITH_LOGO: Prisma.FluxWhereInput = { logo: { not: null }, NOT: { logo: "" } };
-
-/** Articles affichables : image + description, et flux avec logo. */
-export const ARTICLE_COMPLETE: Prisma.ArticleWhereInput = {
-  image: { not: null },
-  description: { not: null },
-  NOT: [{ image: "" }, { description: "" }],
-  flux: FLUX_WITH_LOGO,
-};
-
-/** Même règle pour les requêtes SQL brutes sur la table articles. */
-export const ARTICLE_COMPLETE_SQL = Prisma.sql`
-  image IS NOT NULL AND image <> '' AND description IS NOT NULL AND description <> ''
-  AND flux_id IN (SELECT id_flux FROM flux WHERE logo IS NOT NULL AND logo <> '')`;
 
 const HEADERS = {
   "User-Agent":

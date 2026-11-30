@@ -19,3 +19,22 @@ export const uploadPdfTemplate = multer({
     },
     limits: { fileSize: 10 * 1024 * 1024 },
 });
+/** Logos de flux envoyés depuis l'admin : gardés en mémoire puis stockés en base (data URL). */
+export const LOGO_MIME_TYPES = [
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/gif",
+    "image/svg+xml",
+    "image/x-icon",
+    "image/vnd.microsoft.icon",
+];
+
+export const uploadLogo = multer({
+    storage: multer.memoryStorage(),
+    fileFilter: (_req, file, cb) => {
+        if (!LOGO_MIME_TYPES.includes(file.mimetype)) return cb(new Error("Formats acceptés : PNG, JPG, WEBP, GIF, SVG ou ICO"));
+        cb(null, true);
+    },
+    limits: { fileSize: 1024 * 1024 },
+});
