@@ -100,7 +100,7 @@ export function AdminMLTab() {
                 size="icon"
                 aria-label="Soumettre l’exemple"
                 disabled={submitting}
-                className="[&_svg]:text-m-lime"
+                className="[&_svg]:text-white"
               >
                 <ArrowUp className={cn(submitting && "animate-pulse")} />
               </MButton>
@@ -121,14 +121,14 @@ export function AdminMLTab() {
           />
           <div className="mt-auto flex flex-col gap-6 pt-8">
             <p className="flex items-end gap-3">
-              <span className="text-[72px] leading-[0.9] font-light tracking-[-0.06em] tabular-nums sm:text-[88px]">
+              <span className="text-[72px] leading-[0.9] font-semibold tracking-[-0.02em] tabular-nums sm:text-[88px]">
                 {sentCount}
               </span>
               <span className="pb-1.5 text-sm text-white/80">
                 nouvel{sentCount > 1 ? "s" : ""} exemple{sentCount > 1 ? "s" : ""} cette session
               </span>
             </p>
-            <MButton variant="lime" onClick={handleRetrain} disabled={retraining} className="w-full">
+            <MButton variant="white" onClick={handleRetrain} disabled={retraining} className="w-full bg-white text-[#111] hover:bg-white/90">
               <RefreshCw className={cn(retraining && "animate-spin")} />
               {retraining ? "Ré-entraînement en cours…" : "Lancer le ré-entraînement"}
             </MButton>

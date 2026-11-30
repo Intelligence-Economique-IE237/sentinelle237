@@ -1,16 +1,13 @@
-import { useState } from "react"
-import { Link } from "react-router-dom"
+import { useEffect, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import { ArrowUpRight, Brain, LayoutDashboard, Rss, Tag, Users } from "lucide-react"
-import { BrandMark } from "@/components/app/BrandMark"
 import { AdminOverviewTab } from "@/components/AdminOverviewTab"
 import { AdminUsersTab } from "@/components/AdminUsersTab"
 import { AdminFluxTab } from "@/components/AdminFluxTab"
 import { AdminCategoriesTab } from "@/components/AdminCategoriesTab"
 import { AdminMLTab } from "@/components/AdminMLTab"
-import { MAvatar, MBackground, MSegmented } from "@/components/mira/mira"
-import { mButtonClasses } from "@/components/mira/mira-styles"
+import { MAvatar, MDock, MIconButton, MSegmented } from "@/components/mira/mira"
 import { useAuth } from "@/context/AuthContext"
-import { cn } from "@/lib/utils"
 
 export type AdminView = "overview" | "users" | "flux" | "categories" | "ml"
 
@@ -19,53 +16,59 @@ const NAV_ITEMS: { view: AdminView; label: string; short: string; icon: typeof L
   { view: "users", label: "Utilisateurs", short: "Comptes", icon: Users },
   { view: "flux", label: "Flux", short: "Flux", icon: Rss },
   { view: "categories", label: "Catégories", short: "Catégories", icon: Tag },
-  { view: "ml", label: "Machine Learning", short: "ML", icon: Brain },
+  { view: "ml", label: "Modèle ML", short: "ML", icon: Brain },
 ]
 
+/** Panneau d'administration — V2, thème sombre (modèle « Resq.io »). */
 export default function Admin() {
   const [selected, setSelected] = useState<AdminView>("overview")
   const { user } = useAuth()
+  const navigate = useNavigate()
+
+  // Le thème sombre s'applique à toute la page, y compris aux menus et boîtes de dialogue en portail
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.add("v2-dark")
+    return () => root.classList.remove("v2-dark")
+  }, [])
 
   return (
-    <div className="relative isolate min-h-svh overflow-x-clip bg-m-bg font-sans text-m-ink antialiased">
-      <MBackground />
-
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-[18px] px-3 pt-3 pb-28 sm:px-5 sm:pt-4 md:px-7 md:pt-5 md:pb-7">
-        {/* Barre supérieure */}
-        <header className="m-glass sticky top-3 z-30 flex h-[60px] items-center justify-between gap-3 rounded-full pr-2 pl-4 md:top-5">
-          <BrandMark />
+    <div className="min-h-svh bg-m-bg font-sans text-m-ink antialiased">
+      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 md:px-8 md:pt-7 md:pb-10">
+        {/* En-tête */}
+        <header className="flex items-center justify-between gap-3">
+          <span className="text-[20px] font-bold tracking-[-0.02em]">
+            sentinelle237<span className="font-medium text-m-soft"> admin</span>
+          </span>
 
           <MSegmented
             className="hidden lg:flex"
             value={selected}
             onChange={setSelected}
             items={NAV_ITEMS.map((i) => ({ value: i.view, label: i.label }))}
+            itemClassName="h-9 px-[18px]"
           />
           <MSegmented
             className="hidden md:flex lg:hidden"
-            itemClassName="px-3"
             value={selected}
             onChange={setSelected}
             items={NAV_ITEMS.map((i) => ({ value: i.view, label: i.short }))}
+            itemClassName="h-9 px-3"
           />
 
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="hidden h-11 items-center gap-2 rounded-full bg-m-surface pr-4 pl-1.5 xl:flex">
-              <MAvatar name={user?.pseudo} />
-              <span className="max-w-[12ch] truncate text-[13px] font-medium">{user?.pseudo ?? "Admin"}</span>
-            </div>
-            <Link
-              to="/"
-              aria-label="Retour à l'application"
-              className={mButtonClasses("dark", "md", "max-sm:size-11 max-sm:px-0")}
+          <div className="flex shrink-0 items-center gap-2.5">
+            <MIconButton
+              label="Retour à l’application"
+              className="bg-m-surface text-m-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)] hover:bg-m-surface-2"
+              onClick={() => navigate("/")}
             >
-              <span className="max-sm:hidden">Retour à l'app</span>
               <ArrowUpRight />
-            </Link>
+            </MIconButton>
+            <MAvatar name={user?.pseudo} className="size-11 text-[13px]" />
           </div>
         </header>
 
-        <main className="flex flex-col gap-[18px]">
+        <main className="flex flex-col gap-6">
           {selected === "overview" && <AdminOverviewTab pseudo={user?.pseudo} onNavigate={setSelected} />}
           {selected === "users" && <AdminUsersTab />}
           {selected === "flux" && <AdminFluxTab />}
@@ -74,27 +77,17 @@ export default function Admin() {
         </main>
       </div>
 
-      {/* Barre d'onglets flottante (mobile) */}
-      <nav className="m-glass fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 gap-0.5 rounded-full p-1 md:hidden">
-        {NAV_ITEMS.map(({ view, short, icon: Icon }) => {
-          const active = view === selected
-          return (
-            <button
-              key={view}
-              type="button"
-              onClick={() => setSelected(view)}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex h-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium transition-colors",
-                active ? "bg-m-ink text-white" : "text-m-strong"
-              )}
-            >
-              <Icon className={cn("size-4", active && "text-m-lime")} />
-              {short}
-            </button>
-          )
-        })}
-      </nav>
+      {/* Dock flottant (mobile) */}
+      <MDock
+        className="md:hidden"
+        items={NAV_ITEMS.map(({ view, label, icon }) => ({
+          key: view,
+          label,
+          icon,
+          active: view === selected,
+          onClick: () => setSelected(view),
+        }))}
+      />
     </div>
   )
 }

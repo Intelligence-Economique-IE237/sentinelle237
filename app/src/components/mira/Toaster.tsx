@@ -6,18 +6,18 @@ import { toast } from "./toast-manager"
 function ToastIcon({ type }: { type?: string }) {
   if (type === "success")
     return (
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-m-lime text-m-ink">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#dff3e2] text-[#111]">
         <CircleCheck className="size-4" />
       </span>
     )
   if (type === "error")
     return (
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-m-peach text-m-orange-text">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#fdecec] text-[#c24141]">
         <CircleAlert className="size-4" />
       </span>
     )
   return (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-m-surface-3 text-m-strong">
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white">
       <Info className="size-4" />
     </span>
   )
@@ -30,7 +30,7 @@ function ToastList() {
       key={t.id}
       toast={t}
       className={cn(
-        "pointer-events-auto flex w-full items-center gap-3 rounded-[22px] bg-m-ink py-3 pr-2 pl-3 text-white shadow-[0_12px_32px_rgba(15,17,15,.28)] outline-none",
+        "pointer-events-auto flex w-full items-center gap-3 rounded-[20px] bg-[#111111] py-3 pr-2 pl-3 text-white shadow-[0_12px_32px_rgba(0,0,0,.24)] outline-none",
         "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "data-starting-style:translate-y-4 data-starting-style:opacity-0 data-ending-style:translate-y-4 data-ending-style:opacity-0"
       )}

@@ -1,35 +1,91 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/inter";
 
-/* Tokens du design « Mira » (Framer) */
+/* ================================================================== */
+/* Sentinelle237 — V2                                                  */
+/* App : clair, fond menthe (modèle « News Hub »)                      */
+/* Admin : sombre (modèle « Resq.io »), via la classe .v2-dark          */
+/* Connexion : blanc / gris, bouton noir                               */
+/* ================================================================== */
 @theme {
-    --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-    --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
-    --color-m-bg: #efefee;
-    --color-m-surface: #ffffff;
-    --color-m-surface-2: #f6f6f5;
-    --color-m-surface-3: #f1f1ef;
-    --color-m-surface-4: #ececea;
-    --color-m-panel: #e8e8e5;
-    --color-m-track: #e3e3e0;
-    --color-m-track-mid: #b5b5b0;
-    --color-m-avatar: #d2d2ce;
-    --color-m-ring: #c8c8c4;
-    --color-m-ink: #0f110f;
-    --color-m-strong: #3e3e3b;
-    --color-m-body: #4a4a47;
-    --color-m-soft: #6b6b68;
-    --color-m-muted: #94948f;
-    --color-m-lime: #d7f43a;
-    --color-m-green: #8fd94e;
-    --color-m-lime-soft: #f1f7da;
-    --color-m-lime-mist: #f1f7c8;
+    --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+    --color-m-bg: #f4f7f4;
+    --color-m-surface: #ffffff;       /* cartes */
+    --color-m-surface-2: #f3f5f3;     /* champs, tuiles internes */
+    --color-m-surface-3: #eef1ee;     /* boutons ronds, pastilles neutres */
+    --color-m-surface-4: #e2e7e3;     /* squelettes, pistes */
+    --color-m-panel: #eaf3ec;         /* panneau teinté */
+    --color-m-line: #e6e8e6;          /* bordures fines */
+    --color-m-track: #e2e7e3;
+    --color-m-track-mid: #b9c1bb;
+    --color-m-avatar: #e2ece4;
+    --color-m-ring: #d6dcd7;
+    --color-m-ink: #111111;
+    --color-m-ink-soft: #2a2a2a;
+    --color-m-strong: #222622;
+    --color-m-body: #3d443f;
+    --color-m-soft: #6e7670;
+    --color-m-muted: #9aa29c;
+    --color-m-shiraz: #111111;        /* action principale : noir */
+    --color-m-feature: #111111;       /* carte mise en avant */
+    --color-m-lime: #dff3e2;          /* accent menthe (états actifs) */
+    --color-m-glow: #3cbe64;          /* halo vert de l'onglet actif */
+    --color-m-verified: #2f7bf5;
+    --color-m-love: #ff4d6d;
+    --color-m-green: #2e9e5b;
+    --color-m-lime-soft: #eaf5ec;
+    --color-m-lime-mist: #d5ecd9;
     --color-m-orange: #ff8a4a;
-    --color-m-peach: #ffd9c7;
-    --color-m-sand: #f6e7a8;
-    --color-m-green-text: #3f7a1e;
-    --color-m-orange-text: #b4501e;
+    --color-m-peach: #fdecec;
+    --color-m-sand: #fff4d6;
+    --color-m-pink: #e8467c;
+    --color-m-violet: #5b5bf0;
+    --color-m-green-text: #1f7a45;
+    --color-m-orange-text: #c24141;
+}
+
+/* Thème sombre de l'admin : mêmes noms de tokens, autres valeurs */
+.v2-dark {
+    --color-m-bg: #0e0e10;
+    --color-m-surface: #1b1b1e;
+    --color-m-surface-2: #26262a;
+    --color-m-surface-3: #2e2e33;
+    --color-m-surface-4: #3a3a40;
+    --color-m-panel: #202024;
+    --color-m-line: rgba(255, 255, 255, 0.07);
+    --color-m-track: #2e2e33;
+    --color-m-track-mid: #55555c;
+    --color-m-avatar: #f5b82e;
+    --color-m-ring: #3a3a40;
+    --color-m-ink: #f2f2f4;
+    --color-m-ink-soft: #d8d8dc;
+    --color-m-strong: #e4e4e8;
+    --color-m-body: #c9c9cf;
+    --color-m-soft: #9a9aa2;
+    --color-m-muted: #74747c;
+    --color-m-shiraz: #3d7bfa;
+    --color-m-feature: #3d7bfa;
+    --color-m-lime: #34343a;
+    --color-m-lime-soft: #26262a;
+    --color-m-lime-mist: #34343a;
+    --color-m-peach: #3a1f27;
+    --color-m-sand: #3a3322;
+    --color-m-green-text: #5fd69a;
+    --color-m-orange-text: #ff8aa8;
+    color-scheme: dark;
+}
+
+/* Ombres de cartes, selon le thème */
+:root {
+  --m-card-shadow: 0 1px 2px rgba(20, 40, 25, 0.04), 0 10px 28px rgba(40, 70, 50, 0.07);
+  --m-float-shadow: 0 12px 34px rgba(40, 70, 50, 0.16);
+}
+.v2-dark {
+  --m-card-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --m-float-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
 @layer base {
@@ -42,13 +98,54 @@
     color: var(--color-m-ink);
     -webkit-font-smoothing: antialiased;
   }
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
   ::selection {
-    background-color: var(--color-m-lime);
+    background-color: var(--color-m-lime-mist);
     color: var(--color-m-ink);
   }
   :focus-visible {
-    outline-color: var(--color-m-lime);
+    outline-color: var(--color-m-ink);
   }
+}
+
+/* Fond de l'app : léger dégradé vers la menthe (validé pour la V2) */
+.v2-app-bg {
+  background: linear-gradient(180deg, #f7f9f7 0%, #eef4ef 55%, #dcebdd 100%) fixed;
+}
+
+/* Panneau gris à fines rayures verticales de l'écran de connexion */
+.v2-lines {
+  background-color: #f6f6f7;
+  background-image: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.035) 0 1px, transparent 1px 7px);
+}
+
+/* Pastilles hachurées de l'admin */
+.v2-stripe {
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0 2px, transparent 2px 7px);
+}
+
+/* Défilement vertical façon TikTok */
+.v2-snap {
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.v2-snap::-webkit-scrollbar {
+  display: none;
+}
+.v2-snap > * {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 
 /* Bandeau défilant des marchés */
@@ -61,23 +158,8 @@
   }
 }
 
-/* Surfaces spéciales du design « Mira » */
-.m-glass {
-  background: rgba(255, 255, 255, 0.55);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  backdrop-filter: blur(24px) saturate(1.4);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 10px 30px 0 rgba(15, 17, 15, 0.12);
-}
-
-.m-bio {
-  background:
-    radial-gradient(85% 75% at 82% 100%, rgba(178, 212, 58, 1) 0%, rgba(126, 168, 46, 0.9) 32%, rgba(64, 88, 30, 0.45) 62%, rgba(20, 22, 20, 0) 85%),
-    radial-gradient(60% 55% at 45% 70%, rgba(96, 136, 40, 0.5) 0%, rgba(20, 22, 20, 0) 70%),
-    #141614;
-}
-
 .m-bar-active {
-  background: linear-gradient(180deg, #d7f43a 0%, #8fd94e 100%);
+  background: var(--color-m-shiraz);
 }
 
 /* Apparition progressive des éléments chargés au scroll */
@@ -109,10 +191,10 @@
 @keyframes m-tour-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(215, 244, 58, 0.55);
+    box-shadow: 0 0 0 0 rgba(17, 17, 17, 0.35);
   }
   50% {
-    box-shadow: 0 0 0 10px rgba(215, 244, 58, 0);
+    box-shadow: 0 0 0 10px rgba(17, 17, 17, 0);
   }
 }
 .m-tour-pulse {

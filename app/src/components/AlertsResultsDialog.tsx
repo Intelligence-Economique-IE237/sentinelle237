@@ -48,7 +48,7 @@ export function AlertResultsDialog({ alerte, results, loading = false, onOpenCha
                 </span>
                 <span className="mt-1.5 flex items-center gap-2">
                   <MPill tone={r.source === "flux" ? "lime" : "white"}>{r.source === "flux" ? "Flux suivi" : "Recherche web"}</MPill>
-                  <span className="font-mono text-[11px] text-m-soft">{formatDate(r.date_publication)}</span>
+                  <span className="text-[12px] text-m-soft">{formatDate(r.date_publication)}</span>
                 </span>
               </a>
               {!r.lu && (

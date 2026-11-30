@@ -58,7 +58,7 @@ function KpiTile({
   return (
     <MTile>
       <span className="text-[12px] text-m-soft">{label}</span>
-      <span className="mt-4 text-[40px] leading-none font-light tracking-[-0.06em] tabular-nums">
+      <span className="mt-4 text-[40px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
         {loading ? <MSkeleton className="h-10 w-14" /> : value.toLocaleString("fr-FR")}
       </span>
       <span className="mt-3 text-[13px] text-m-strong">{caption}</span>
@@ -194,7 +194,7 @@ export default function UserDashboardView() {
     for (const f of feeds) {
       const cat = f.categorie_id ? categoriesById[f.categorie_id] : undefined
       const label = cat?.libelle ?? "Non classé"
-      const color = cat?.couleur ?? "#b5b5b0"
+      const color = cat?.couleur ?? "#b4b9c4"
       if (!counts[label]) {
         counts[label] = { value: 0, color }
       }
@@ -320,9 +320,9 @@ export default function UserDashboardView() {
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-medium">{item.titre}</p>
-                    <p className="truncate font-mono text-[11px] text-m-soft">{item.feedName}</p>
+                    <p className="truncate text-[12px] text-m-soft">{item.feedName}</p>
                   </div>
-                  <span className="shrink-0 font-mono text-[11px] text-m-soft tabular-nums">{formatTime(item.publishedAt)}</span>
+                  <span className="shrink-0 text-[12px] text-m-soft tabular-nums">{formatTime(item.publishedAt)}</span>
                 </a>
               ))}
             </div>
@@ -344,7 +344,7 @@ export default function UserDashboardView() {
                       ))}
                     </Pie>
                     <Tooltip
-                      contentStyle={{ backgroundColor: "#0f110f", border: "none", borderRadius: "14px", fontSize: "12px", color: "#fff" }}
+                      contentStyle={{ backgroundColor: "#111111", border: "none", borderRadius: "14px", fontSize: "12px", color: "#fff" }}
                       itemStyle={{ color: "#fff" }}
                     />
                   </PieChart>

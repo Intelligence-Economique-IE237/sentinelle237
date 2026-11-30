@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Rss, Upload } from "lucide-react"
+import { ImageOff, Upload } from "lucide-react"
 import { toast } from "@/components/mira/toast-manager"
 import { useCachedFetch } from "@/hooks/useCachedFetch"
 import { getAllFluxAdmin, importOpml, updateFluxAdmin } from "@/lib/api/admin"
@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils"
 const PAGE_SIZE = 20
 const DAY = 24 * 60 * 60 * 1000
 
-const TH = "px-3 pb-3 text-left font-mono text-[10px] font-normal tracking-wide text-m-muted uppercase"
+const TH = "px-3 pb-3 text-left text-[12px] font-semibold text-m-soft"
 const TD = "px-3 py-3 align-middle"
 
 function formatDate(iso: string | null) {
@@ -47,6 +47,7 @@ function freshnessDot(iso: string | null) {
 export function AdminFluxTab() {
   const [page, setPage] = useState(1)
   const [importOpen, setImportOpen] = useState(false)
+  const [logoFor, setLogoFor] = useState<AdminFluxItem | null>(null)
 
   const {
     data: result,
@@ -69,7 +70,7 @@ export function AdminFluxTab() {
       <MHero
         title="Flux."
         subtitle="Les sources surveillées par Sentinelle."
-        stats={[{ value: loading && !result ? "…" : total, label: "Flux au total", dot: "bg-m-ink" }]}
+        stats={[{ value: loading && !result ? "…" : total, label: "Flux au total", dot: "bg-m-shiraz" }]}
       />
 
       <MCard>
@@ -121,15 +122,25 @@ export function AdminFluxTab() {
                 >
                   <td className={TD}>
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-m-surface-3">
-                        {item.logo ? (
-                          <img src={item.logo} alt="" className="size-5 object-contain" />
-                        ) : (
-                          <Rss className="size-4 text-m-muted" />
+                      <button
+                        type="button"
+                        onClick={() => setLogoFor(item)}
+                        title={item.logo ? "Changer le logo" : "Ajouter un logo"}
+                        aria-label={item.logo ? `Changer le logo de ${item.nom}` : `Ajouter un logo à ${item.nom}`}
+                        className={cn(
+                          "flex size-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full",
+                          item.logo ? "bg-white" : "bg-m-peach text-m-orange-text"
                         )}
-                      </span>
+                      >
+                        {item.logo ? (
+                          <img src={item.logo} alt="" className="size-6 object-contain" />
+                        ) : (
+                          <ImageOff className="size-4" />
+                        )}
+                      </button>
                       <div className="min-w-0">
                         <p className="max-w-[32ch] truncate font-medium">{item.nom}</p>
+                        {!item.logo && <p className="text-[12px] text-m-orange-text">Sans logo · masqué aux lecteurs</p>}
                         <p className="flex items-center gap-1.5 text-[12px] text-m-soft md:hidden">
                           <MDot className={freshnessDot(item.last_crawled_at)} />
                           {formatDate(item.last_crawled_at)}
@@ -155,7 +166,7 @@ export function AdminFluxTab() {
                     </span>
                   </td>
                   <td
-                    className={cn(TD, "hidden font-mono text-[11px] text-m-muted lg:table-cell")}
+                    className={cn(TD, "hidden text-[12px] text-m-muted lg:table-cell")}
                     title={item.created_by ?? undefined}
                   >
                     {item.created_by ? `${item.created_by.slice(0, 8)}…` : "—"}
@@ -172,6 +183,7 @@ export function AdminFluxTab() {
       </MCard>
 
       <ImportOpmlDialog open={importOpen} onOpenChange={setImportOpen} onImported={refresh} />
+      <LogoDialog flux={logoFor} onClose={() => setLogoFor(null)} onSaved={refresh} />
     </>
   )
 }
@@ -362,6 +374,78 @@ function ImportOpmlDialog({
         <MField label="Zone" hint="(optionnel)" htmlFor="zone">
           <MInput id="zone" value={zone} onChange={(e) => setZone(e.target.value)} placeholder="ex : afrique" />
         </MField>
+      </div>
+    </MDialog>
+  )
+}
+
+/** Ajout ou remplacement du logo d'un flux (un flux sans logo n'est pas montré aux lecteurs). */
+function LogoDialog({ flux, onClose, onSaved }: { flux: AdminFluxItem | null; onClose: () => void; onSaved: () => void }) {
+  const [url, setUrl] = useState("")
+  const [broken, setBroken] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [lastId, setLastId] = useState<string | null>(null)
+  if (flux && flux.id_flux !== lastId) {
+    setLastId(flux.id_flux)
+    setUrl(flux.logo ?? "")
+    setBroken(false)
+  }
+  const valid = /^https?:\/\/\S+$/i.test(url.trim())
+
+  async function save() {
+    if (!flux || !valid) return
+    setSaving(true)
+    try {
+      await updateFluxAdmin(flux.id_flux, { logo: url.trim() })
+      toast.add({ title: "Logo enregistré", description: flux.nom, type: "success" })
+      onSaved()
+      onClose()
+    } catch (err) {
+      toast.add({ title: "Erreur", description: err instanceof ApiError ? err.message : "Impossible d’enregistrer le logo", type: "error" })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <MDialog
+      open={!!flux}
+      onOpenChange={(open) => !open && onClose()}
+      title={flux?.logo ? "Changer le logo" : "Ajouter un logo"}
+      description="Lien direct vers l’image du logo (PNG, SVG, ICO…). Un flux sans logo n’est pas montré aux lecteurs."
+      footer={
+        <>
+          <MButton variant="white" onClick={onClose}>
+            Annuler
+          </MButton>
+          <MButton onClick={save} disabled={!valid || broken || saving}>
+            {saving ? "Enregistrement…" : "Enregistrer"}
+          </MButton>
+        </>
+      }
+    >
+      <div className="flex items-center gap-3">
+        <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
+          {valid && !broken ? (
+            <img src={url.trim()} alt="Aperçu du logo" className="size-8 object-contain" onError={() => setBroken(true)} onLoad={() => setBroken(false)} />
+          ) : (
+            <ImageOff className="size-5 text-[#999]" />
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          <MField label="URL du logo" htmlFor="flux-logo">
+            <MInput
+              id="flux-logo"
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value)
+                setBroken(false)
+              }}
+              placeholder="https://exemple.cm/logo.png"
+            />
+          </MField>
+          {broken && <p className="mt-1.5 text-[12px] text-m-orange-text">Cette image ne se charge pas.</p>}
+        </div>
       </div>
     </MDialog>
   )

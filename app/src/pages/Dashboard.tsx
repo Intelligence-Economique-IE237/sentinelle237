@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   Bell,
   BellPlus,
-  ExternalLink,
   Flame,
   FolderPlus,
   FolderSearch,
@@ -23,14 +22,16 @@ import { DossierFormDialog } from "@/components/DossierFormDialog"
 import { LinkToDossierDialog } from "@/components/LinkToDossierDialog"
 import { RevuesDialog } from "@/components/RevuesDialog"
 import { MainLayout } from "@/components/app/MainLayout"
-import { ArticleGrid, type ArticleHandlers } from "@/components/app/articles"
+import { ArticleGrid, FilterChips, type ArticleHandlers } from "@/components/app/articles"
+import { ArticleReader } from "@/components/app/ArticleReader"
+import { VerticalScroller } from "@/components/app/VerticalScroller"
+import { trackSignal } from "@/lib/signals"
 import { isToday, type DisplayArticle } from "@/components/app/articleUtils"
 import { VIEW_META, type SelectedView } from "@/components/app/navigation"
 import {
   MButton,
   MCard,
   MCardHeader,
-  MDialog,
   MEmpty,
   MHero,
   MInput,
@@ -40,7 +41,7 @@ import {
 import { toast } from "@/components/mira/toast-manager"
 import { useCachedFetch } from "@/hooks/useCachedFetch"
 import { useRevealCount, useServerInfinite } from "@/hooks/useInfiniteReveal"
-import { getFavoris, getAnnotes, updateArticleAnnotation, updateArticleFavori, updateArticleLu } from "@/lib/api/articles"
+import { getFavoris, getAnnotes, updateArticleAnnotation, updateArticleFavori, updateArticleLu, updateArticleReaction, type SignalSource } from "@/lib/api/articles"
 import {
   createAlerte,
   deleteAlerte,
@@ -50,7 +51,7 @@ import {
   updateAlerte,
 } from "@/lib/api/alerts"
 import { ApiError } from "@/lib/api/client"
-import { getFluxArticles, getFluxArticlesPage, getMyFluxes } from "@/lib/api/feeds"
+import { getCategoriesFlux, getFluxArticles, getFluxArticlesPage, getMyFluxes } from "@/lib/api/feeds"
 import {
   createDossier,
   deleteDossier,
@@ -66,6 +67,7 @@ import {
 import type {
   Alerte,
   AlerteResultat,
+  CategorieFlux,
   ArticleAnnote,
   ArticleFavori,
   Dossier,
@@ -74,6 +76,7 @@ import type {
   Frequence,
   Langue,
   NombreResultats,
+  ReactionArticle,
   TimelineEntry,
 } from "@/lib/api/types"
 
@@ -93,24 +96,29 @@ function toDisplay(a: FluxArticle, feedId: string, feedName: string): DisplayArt
     read: a.lu,
     savedForLater: a.favori,
     annotation: a.note ?? null,
+    reaction: a.reaction ?? null,
   }
 }
 
 function fromInteraction(a: ArticleFavori | ArticleAnnote): DisplayArticle {
   return {
     id_article: a.id_article,
-    feedId: "",
-    feedName: "",
+    feedId: a.flux?.id_flux ?? a.flux_id ?? "",
+    feedName: a.flux?.nom ?? "",
     title: a.titre,
-    excerpt: "",
-    imageUrl: null,
-    url: "lien" in a ? a.lien : "",
-    publishedAt: "",
-    read: true,
+    excerpt: a.description ?? "",
+    imageUrl: a.image ?? null,
+    url: a.lien ?? "",
+    publishedAt: a.date_publication ?? "",
+    read: a.lu ?? true,
     savedForLater: a.favori,
     annotation: a.note,
+    reaction: a.reaction ?? null,
   }
 }
+
+/** Règle éditoriale : un article s'affiche seulement avec une image et une vraie description. */
+const isComplete = (a: DisplayArticle) => !!a.imageUrl && (a.excerpt ?? "").trim().length >= 30
 
 const sortedDesc = (list: DisplayArticle[]) =>
   [...list].sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
@@ -230,26 +238,54 @@ export default function Dashboard() {
   const [localReadOverrides, setLocalReadOverrides] = useState<Record<string, boolean>>({})
   const [localAnnotations, setLocalAnnotations] = useState<Record<string, string | null>>({})
   const [localFavoris, setLocalFavoris] = useState<Record<string, boolean>>({})
+  const [localReactions, setLocalReactions] = useState<Record<string, ReactionArticle | null>>({})
+
+  const logoById = useMemo(() => new Map(feeds.map((f) => [f.id_flux, f.logo])), [feeds])
 
   const enrich = useCallback(
     (a: DisplayArticle): DisplayArticle => ({
       ...a,
+      feedLogo: a.feedLogo ?? logoById.get(a.feedId) ?? null,
       read: localReadOverrides[a.id_article] ?? a.read,
       savedForLater: localFavoris[a.id_article] ?? (favoriIds.has(a.id_article) || a.savedForLater),
       annotation:
         a.id_article in localAnnotations
           ? localAnnotations[a.id_article]
           : (favoriNotes[a.id_article] ?? a.annotation),
+      reaction: a.id_article in localReactions ? localReactions[a.id_article] : a.reaction,
     }),
-    [localReadOverrides, localFavoris, favoriIds, localAnnotations, favoriNotes]
+    [localReadOverrides, localFavoris, favoriIds, localAnnotations, favoriNotes, localReactions, logoById]
   )
 
   const todayArticles = useMemo(
-    () => sortedDesc(allArticles.filter((a) => isToday(a.publishedAt))).map(enrich),
+    () => sortedDesc(allArticles.filter((a) => isToday(a.publishedAt) && isComplete(a))).map(enrich),
     [allArticles, enrich]
   )
-  const todayReveal = useRevealCount(todayArticles.length, STEP, "today")
-  const feedArticles = useMemo(() => feedInfinite.items.map(enrich), [feedInfinite.items, enrich])
+  // Filtre par catégorie de flux (pastilles « Pour toi / Économie / … »)
+  const { data: categoriesData } = useCachedFetch<CategorieFlux[]>("categories-flux", getCategoriesFlux, 30 * 60 * 1000)
+  const [categoryFilter, setCategoryFilter] = useState<string>("all")
+  const categoryChips = useMemo(() => {
+    const used = new Set(feeds.map((f) => f.categorie_id).filter(Boolean) as string[])
+    return [
+      { value: "all", label: "Pour toi" },
+      ...(categoriesData ?? []).filter((c) => used.has(c.id_categorie)).map((c) => ({ value: c.id_categorie, label: c.libelle })),
+    ]
+  }, [feeds, categoriesData])
+  const feedCategory = useMemo(() => new Map(feeds.map((f) => [f.id_flux, f.categorie_id ?? ""])), [feeds])
+  const todayFiltered = useMemo(
+    () => (categoryFilter === "all" ? todayArticles : todayArticles.filter((a) => feedCategory.get(a.feedId) === categoryFilter)),
+    [todayArticles, categoryFilter, feedCategory]
+  )
+  const todayReveal = useRevealCount(todayFiltered.length, STEP, "today")
+
+  // Mode défilement vertical : ouvert par « ?mode=defilement »
+  const scrollerOpen = new URLSearchParams(location.search).get("mode") === "defilement"
+  const scrollerArticles = useMemo(() => {
+    const base = todayFiltered.length > 0 ? todayFiltered : sortedDesc(allArticles.filter(isComplete)).slice(0, 60).map(enrich)
+    return base.filter((a) => a.reaction !== "pas_interesse")
+  }, [todayFiltered, allArticles, enrich])
+  const closeScroller = useCallback(() => navigate({ search: "" }, { replace: true }), [navigate])
+  const feedArticles = useMemo(() => feedInfinite.items.filter(isComplete).map(enrich), [feedInfinite.items, enrich])
   const favorisArticles = useMemo(() => favorisInfinite.items.map(enrich), [favorisInfinite.items, enrich])
   const annotesArticles = useMemo(() => annotesInfinite.items.map(enrich), [annotesInfinite.items, enrich])
 
@@ -355,8 +391,8 @@ export default function Dashboard() {
   )
 
   // --- Actions sur les articles ---
-  async function toggleRead(id_article: string, currentRead: boolean, e: React.MouseEvent) {
-    e.stopPropagation()
+  async function toggleRead(id_article: string, currentRead: boolean, e?: React.MouseEvent) {
+    e?.stopPropagation()
     const next = !currentRead
     setLocalReadOverrides((prev) => ({ ...prev, [id_article]: next }))
     try {
@@ -367,8 +403,8 @@ export default function Dashboard() {
     }
   }
 
-  async function toggleSavedForLater(id: string, e: React.MouseEvent) {
-    e.stopPropagation()
+  async function toggleSavedForLater(id: string, e?: React.MouseEvent) {
+    e?.stopPropagation()
     const current = localFavoris[id] ?? favoriIds.has(id)
     const next = !current
     const applyFavori = (value: boolean) => {
@@ -416,8 +452,41 @@ export default function Dashboard() {
     }
   }
 
+  async function handleReact(article: DisplayArticle, reaction: ReactionArticle | null, source: SignalSource) {
+    const previous = article.reaction
+    setLocalReactions((prev) => ({ ...prev, [article.id_article]: reaction }))
+    try {
+      await updateArticleReaction(article.id_article, reaction, source)
+    } catch {
+      setLocalReactions((prev) => ({ ...prev, [article.id_article]: previous }))
+      toast.add({ title: "Erreur", description: "Impossible d’enregistrer ta réaction", type: "error" })
+    }
+  }
+
+  async function handleShare(article: DisplayArticle, source: SignalSource) {
+    if (!article.url) return
+    trackSignal({ article_id: article.id_article, type: "partage", source })
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: article.title, url: article.url })
+      } else {
+        await navigator.clipboard.writeText(article.url)
+        toast.add({ title: "Lien copié", type: "success" })
+      }
+    } catch {
+      // partage annulé par l'utilisateur
+    }
+  }
+
+  function markSeen(article: DisplayArticle) {
+    setLocalReadOverrides((prev) => ({ ...prev, [article.id_article]: true }))
+    updateArticleLu(article.id_article, true).catch(() => {})
+  }
+
   const handlers: ArticleHandlers = {
     onOpen: handleOpenArticle,
+    onReact: handleReact,
+    onShare: handleShare,
     onToggleRead: toggleRead,
     onToggleSaved: toggleSavedForLater,
     openNoteId,
@@ -550,19 +619,14 @@ export default function Dashboard() {
     switch (selected.type) {
       case "today":
         return {
-          title: "Aujourd’hui.",
-          subtitle: `${counts.today} article${counts.today > 1 ? "s" : ""} non lu${counts.today > 1 ? "s" : ""}.`,
-          stats: [
-            { value: allArticlesLoading && !allArticlesData ? "…" : todayArticles.length, label: "Publiés", dot: "bg-m-ink" },
-            { value: feeds.length, label: "Flux suivis", dot: "bg-m-ring" },
-            { value: favorisTotal, label: "À lire", dot: "bg-m-green" },
-          ],
+          title: "Aujourd’hui",
+          subtitle: "",
         }
       case "feed":
         return {
           title: `${feedName}.`,
           subtitle: meta.description,
-          stats: [{ value: feedInfinite.initialLoading ? "…" : feedInfinite.total, label: "Articles", dot: "bg-m-ink" }],
+          stats: [{ value: feedInfinite.initialLoading ? "…" : feedInfinite.total, label: "Articles", dot: "bg-m-shiraz" }],
         }
       case "later":
         return { title: "À lire plus tard.", subtitle: meta.description, stats: [{ value: favorisTotal, label: "Articles", dot: "bg-m-green" }] }
@@ -573,7 +637,7 @@ export default function Dashboard() {
       case "dossiers":
         return viewingDossier
           ? { title: `${viewingDossier.nom}.`, subtitle: viewingDossier.description || "Timeline de l’enquête." }
-          : { title: "Enquêtes.", subtitle: meta.description, stats: [{ value: dossiers.length, label: "Dossiers", dot: "bg-m-ink" }] }
+          : { title: "Enquêtes.", subtitle: meta.description, stats: [{ value: dossiers.length, label: "Dossiers", dot: "bg-m-shiraz" }] }
       default:
         return { title: `${meta.title}.`, subtitle: meta.description }
     }
@@ -592,12 +656,19 @@ export default function Dashboard() {
 
       {selected.type === "today" && (
         <ArticleGrid
-          articles={todayArticles.slice(0, todayReveal.visible)}
+          articles={todayFiltered.slice(0, todayReveal.visible)}
           handlers={handlers}
           loading={allArticlesLoading && !allArticlesData}
           hasMore={todayReveal.hasMore}
           onReveal={todayReveal.revealMore}
           step={STEP}
+          deck
+          onOpenScroller={() => navigate({ search: "?mode=defilement" })}
+          toolbar={
+            categoryChips.length > 1 ? (
+              <FilterChips value={categoryFilter} onChange={setCategoryFilter} items={categoryChips} />
+            ) : undefined
+          }
           empty={emptyState(
             feeds.length === 0
               ? "Tu ne suis encore aucun flux. Ajoute une source avec le bouton + de la barre latérale."
@@ -718,7 +789,7 @@ export default function Dashboard() {
                     href={entry.lien}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex gap-4 rounded-[22px] bg-m-surface-2 p-3 pr-12 transition-colors hover:bg-m-surface-3"
+                    className="flex gap-4 rounded-[16px] bg-m-surface-2 p-3 pr-12 transition-colors hover:bg-m-surface-3"
                   >
                     {entry.image && (
                       <img src={entry.image} alt="" loading="lazy" className="size-20 shrink-0 rounded-2xl object-cover" />
@@ -734,7 +805,7 @@ export default function Dashboard() {
                             <Flame className="size-3" /> Signal fort
                           </MPill>
                         )}
-                        <span className="font-mono text-[11px] text-m-soft">{formatDate(entry.date)}</span>
+                        <span className="text-[12px] text-m-soft">{formatDate(entry.date)}</span>
                       </div>
                       <p className="mt-2 text-[15px] leading-snug font-medium">{entry.titre}</p>
                       <p className="mt-0.5 line-clamp-1 text-[13px] text-m-soft">{entry.description}</p>
@@ -796,36 +867,17 @@ export default function Dashboard() {
           </MCard>
         ))}
 
+      {/* Mode défilement vertical */}
+      {scrollerOpen && (
+        <VerticalScroller articles={scrollerArticles} handlers={handlers} onClose={closeScroller} onSeen={markSeen} />
+      )}
+
       {/* Lecture d'un article */}
-      <MDialog
-        open={!!openArticle}
-        onOpenChange={(open) => !open && setOpenArticle(null)}
-        className="max-w-xl"
-        media={
-          openArticle?.imageUrl ? (
-            <div className="-mx-2 -mt-2 aspect-[16/9] overflow-hidden rounded-2xl bg-m-surface-4">
-              <img src={openArticle.imageUrl} alt="" className="size-full object-cover" />
-            </div>
-          ) : undefined
-        }
-        title={
-          <span className="flex flex-col gap-2">
-            <span className="flex items-center gap-2 font-mono text-[11px] font-normal tracking-normal text-m-soft">
-              {openArticle?.feedName}
-              {openArticle?.feedName && openArticle?.publishedAt && <span className="text-m-ring">·</span>}
-              {openArticle?.publishedAt && formatDate(openArticle.publishedAt)}
-            </span>
-            {openArticle?.title}
-          </span>
-        }
-        description={openArticle?.excerpt || undefined}
-        footer={
-          openArticle?.url ? (
-            <MButton className="w-full" onClick={() => window.open(openArticle.url, "_blank", "noopener,noreferrer")}>
-              Lire l’article original <ExternalLink />
-            </MButton>
-          ) : undefined
-        }
+      <ArticleReader
+        article={openArticle ? enrich(openArticle) : null}
+        handlers={handlers}
+        source={scrollerOpen ? "defilement" : "lecture"}
+        onClose={() => setOpenArticle(null)}
       />
 
       <AlertFormDialog open={alertFormOpen} onOpenChange={setAlertFormOpen} editingAlerte={editingAlerte} onSubmit={handleAlertFormSubmit} />
@@ -892,7 +944,7 @@ function Row({
   onDelete: () => void
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-[22px] bg-m-surface-2 py-2 pr-2 pl-2 transition-colors hover:bg-m-surface-3">
+    <div className="flex items-center gap-2 rounded-[16px] bg-m-surface-2 py-2 pr-2 pl-2 transition-colors hover:bg-m-surface-3">
       <button type="button" onClick={onClick} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-m-surface text-m-ink">{icon}</span>
         <span className="min-w-0">
@@ -920,7 +972,7 @@ function RowSkeletons() {
   return (
     <>
       {Array.from({ length: 3 }, (_, i) => (
-        <MSkeleton key={i} className="h-14 rounded-[22px]" />
+        <MSkeleton key={i} className="h-14 rounded-[16px]" />
       ))}
     </>
   )

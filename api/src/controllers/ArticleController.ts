@@ -72,6 +72,26 @@ export default class ArticleController {
         }
     }
 
+    async setReaction(req: AuthRequest, res: Response, next: NextFunction) {
+        try {
+            if (!req.user) throw new HttpException(401, "Unauthorized");
+            const interaction = await this.articleService.setReaction(req.user.id_user, req.params.id as string, req.body);
+            res.status(200).json({ interaction });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async addSignaux(req: AuthRequest, res: Response, next: NextFunction) {
+        try {
+            if (!req.user) throw new HttpException(401, "Unauthorized");
+            const result = await this.articleService.addSignaux(req.user.id_user, req.body);
+            res.status(202).json(result);
+        } catch (err) {
+            next(err);
+        }
+    }
+
     async setLu(req: AuthRequest, res: Response, next: NextFunction) {
         try {
             if (!req.user) throw new HttpException(401, "Unauthorized");

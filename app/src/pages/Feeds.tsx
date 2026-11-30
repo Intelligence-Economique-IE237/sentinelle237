@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 import type { CategorieFlux, Flux } from "@/lib/api/types"
 
 const DAY = 24 * 60 * 60 * 1000
-const TH = "px-3 pb-3 text-left font-mono text-[10px] font-normal tracking-wide text-m-muted uppercase"
+const TH = "px-3 pb-3 text-left text-[12px] font-semibold text-m-soft"
 const TD = "px-3 py-3 align-middle"
 
 function formatDate(iso: string | null) {
@@ -56,7 +56,7 @@ export default function Feeds() {
       <MHero
         title="Mes flux."
         subtitle="Les sources que tu suis."
-        stats={[{ value: loading && !data ? "…" : feeds.length, label: "Flux suivis", dot: "bg-m-ink" }]}
+        stats={[{ value: loading && !data ? "…" : feeds.length, label: "Flux suivis", dot: "bg-m-shiraz" }]}
       />
 
       <MCard>
@@ -113,7 +113,7 @@ export default function Feeds() {
                         </span>
                         <div className="min-w-0">
                           <p className="max-w-[32ch] truncate font-medium">{feed.nom}</p>
-                          <p className="max-w-[32ch] truncate font-mono text-[11px] text-m-soft">{feed.url_site || feed.lien_rss}</p>
+                          <p className="max-w-[32ch] truncate text-[12px] text-m-soft">{feed.url_site || feed.lien_rss}</p>
                         </div>
                       </div>
                     </td>

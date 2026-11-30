@@ -1,3 +1,4 @@
+import type { ReactionArticle, TypeSignalArticle } from "@prisma/client";
 import { db } from "../config/db";
 
 export default class ArticleInteractionRepository {
@@ -63,6 +64,32 @@ export default class ArticleInteractionRepository {
             update: { lu },
         });
     }
+    async upsertReaction(user_id: string, article_id: string, reaction: ReactionArticle | null) {
+        const reaction_at = reaction ? new Date() : null;
+        return await this.db.articleInteraction.upsert({
+            where: { user_id_article_id: { user_id, article_id } },
+            create: { user_id, article_id, reaction, reaction_at },
+            update: { reaction, reaction_at },
+        });
+    }
+
+    async createSignals(
+        rows: { user_id: string; article_id: string; type: TypeSignalArticle; duree_ms?: number | null; valeur?: string | null; source?: string | null }[]
+    ) {
+        if (rows.length === 0) return { count: 0 };
+        return await this.db.articleSignal.createMany({ data: rows });
+    }
+
+    /** Parmi `article_ids`, ceux qui appartiennent à un flux suivi par l'utilisateur. */
+    async filterAccessibleArticleIds(user_id: string, article_ids: string[]) {
+        if (article_ids.length === 0) return [];
+        const rows = await this.db.article.findMany({
+            where: { id_article: { in: article_ids }, flux: { subscribers: { some: { user_id } } } },
+            select: { id_article: true },
+        });
+        return rows.map((r) => r.id_article);
+    }
+
     async getManyByUserAndArticles(user_id: string, article_ids: string[]) {
         if (article_ids.length === 0) return [];
         return await this.db.articleInteraction.findMany({

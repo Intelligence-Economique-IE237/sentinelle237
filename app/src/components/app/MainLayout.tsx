@@ -13,7 +13,6 @@ import {
   Languages,
   LineChart,
   LogOut,
-  Menu,
   MoreHorizontal,
   Pin,
   PinOff,
@@ -26,7 +25,8 @@ import {
   User as UserIcon,
   X,
   Compass,
-  Network,
+  Home,
+  Clapperboard,
 } from "lucide-react"
 import { MMenu, MMenuContent, MMenuItem, MMenuSeparator, MMenuTrigger } from "@/components/mira/menu"
 import { toast } from "@/components/mira/toast-manager"
@@ -37,7 +37,9 @@ import { disablePushOnLogout } from "@/lib/push"
 import { useGuide } from "@/components/guide/guide-context"
 import { getCategoriesFlux, getMyFluxes, toggleEpingle, unsubscribeFlux } from "@/lib/api/feeds"
 import type { CategorieFlux, Flux } from "@/lib/api/types"
-import { MAvatar, MBackground, MButton, MDialog } from "@/components/mira/mira"
+import { LayoutGrid } from "lucide-react"
+import { MAvatar, MButton, MDialog, MDock, MIconButton } from "@/components/mira/mira"
+import { PageChromeContext } from "@/components/mira/mira-styles"
 import { cn } from "@/lib/utils"
 import { AddFluxDialog } from "./AddFluxDialog"
 import { BrandMark } from "./BrandMark"
@@ -88,34 +90,45 @@ export function MainLayout({ active, onSelectView, counts, children }: MainLayou
   }
 
   const title = active.type === "feed" ? active.feedName : VIEW_META[active.type].title
+  const openScroller = () => navigate("/?mode=defilement")
 
   return (
-    <div className="relative isolate min-h-svh bg-m-bg font-sans text-m-ink antialiased">
-      <MBackground />
-
-      <div className="mx-auto flex w-full max-w-[1560px] gap-[18px] p-3 sm:p-4 lg:p-5">
-        {/* Sidebar fixe (desktop) */}
-        <aside className="sticky top-5 hidden h-[calc(100svh-40px)] w-[272px] shrink-0 lg:block">
+    <div className="v2-app-bg relative isolate min-h-svh font-sans text-m-ink antialiased">
+      <div className="mx-auto flex w-full max-w-[1240px] gap-8 px-4 sm:px-6 lg:px-8">
+        {/* Menu latéral (ordinateur) */}
+        <aside className="sticky top-0 hidden h-svh w-[248px] shrink-0 py-6 lg:block">
           <SidebarPanel active={active} counts={counts} onNavigate={go} />
         </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-[18px] pb-10">
-          <MainHeader title={title} onOpenMenu={() => setDrawerOpen(true)} />
+        <div className="flex min-w-0 flex-1 flex-col gap-5 pt-[max(env(safe-area-inset-top),20px)] pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pt-8 lg:pb-12">
+          <MainHeader title={title} alertCount={counts?.alertes} onAlerts={() => go({ type: "alertes" })} />
           <OfflineBanner />
-          {children}
+          <PageChromeContext.Provider value={{ titleInShell: true }}>{children}</PageChromeContext.Provider>
         </div>
       </div>
 
+      {/* Dock flottant (mobile / tablette) */}
+      <MDock
+        className="lg:hidden"
+        items={[
+          { key: "today", label: "Pour toi", icon: Home, active: isSameView(active, { type: "today" }), badge: counts?.today, onClick: () => go({ type: "today" }) },
+          { key: "defilement", label: "Mode défilement", icon: Clapperboard, onClick: openScroller },
+          { key: "later", label: "À lire plus tard", icon: Bookmark, active: isSameView(active, { type: "later" }), onClick: () => go({ type: "later" }) },
+          { key: "dossiers", label: "Enquêtes", icon: FolderSearch, active: isSameView(active, { type: "dossiers" }), onClick: () => go({ type: "dossiers" }) },
+          {
+            key: "plus",
+            label: "Menu",
+            icon: LayoutGrid,
+            active: drawerOpen || !["today", "later", "dossiers"].includes(active.type),
+            onClick: () => setDrawerOpen(true),
+          },
+        ]}
+      />
+
       {/* Tiroir (mobile / tablette) */}
-      <div
-        className={cn(
-          "fixed inset-0 z-40 lg:hidden",
-          drawerOpen ? "pointer-events-auto" : "pointer-events-none"
-        )}
-        aria-hidden={!drawerOpen}
-      >
+      <div className={cn("fixed inset-0 z-40 lg:hidden", drawerOpen ? "pointer-events-auto" : "pointer-events-none")} aria-hidden={!drawerOpen}>
         <div
-          className={cn("absolute inset-0 bg-m-ink/25 backdrop-blur-[2px] transition-opacity", drawerOpen ? "opacity-100" : "opacity-0")}
+          className={cn("absolute inset-0 bg-black/25 transition-opacity", drawerOpen ? "opacity-100" : "opacity-0")}
           onClick={() => setDrawerOpen(false)}
         />
         <div
@@ -129,7 +142,7 @@ export function MainLayout({ active, onSelectView, counts, children }: MainLayou
             counts={counts}
             onNavigate={goFromDrawer}
             onClose={() => setDrawerOpen(false)}
-            className="bg-m-surface"
+            className="rounded-[24px] bg-m-surface px-3 py-4 shadow-[var(--m-float-shadow)]"
           />
         </div>
       </div>
@@ -141,34 +154,26 @@ export function MainLayout({ active, onSelectView, counts, children }: MainLayou
 /* Header                                                              */
 /* ------------------------------------------------------------------ */
 
-function MainHeader({ title, onOpenMenu }: { title: string; onOpenMenu: () => void }) {
+function MainHeader({ title, alertCount, onAlerts }: { title: string; alertCount?: number; onAlerts: () => void }) {
   const navigate = useNavigate()
+  const date = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })
   return (
-    <header className="m-glass sticky top-3 z-30 flex h-[60px] items-center gap-2 rounded-full pr-2 pl-2 sm:top-4 lg:top-5 lg:pl-5">
-      <button
-        type="button"
-        onClick={onOpenMenu}
-        aria-label="Ouvrir le menu"
-        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-m-surface text-m-ink lg:hidden"
-      >
-        <Menu className="size-4" />
-      </button>
-      <p className="min-w-0 flex-1 truncate pl-1 text-[15px] font-medium tracking-[-0.02em]">
-        <span className="text-m-muted max-sm:hidden">sentinelle / </span>
-        {title}
-      </p>
-
-      <button
-        type="button"
-        onClick={() => navigate("/recherche")}
-        data-tour="header-search"
-        className="flex h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-full bg-m-surface pr-2 pl-4 text-sm text-m-muted transition-colors hover:text-m-ink max-sm:size-11 max-sm:justify-center max-sm:p-0"
-        aria-label="Recherche multilingue"
-      >
-        <Search className="size-4 text-m-ink" />
-        <span className="max-sm:hidden md:w-48 md:text-left">Recherche multilingue…</span>
-        <kbd className="hidden rounded-full bg-m-surface-3 px-2 py-1 font-mono text-[10px] text-m-soft md:inline">Ctrl K</kbd>
-      </button>
+    <header className="flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-[12px] text-m-soft first-letter:uppercase">{date}</p>
+        <h1 className="mt-0.5 truncate text-[26px] leading-tight font-bold tracking-[-0.02em] lg:text-[30px]">{title}</h1>
+      </div>
+      <MIconButton label="Recherche multilingue (Ctrl K)" data-tour="header-search" onClick={() => navigate("/recherche")}>
+        <Search />
+      </MIconButton>
+      <span className="relative">
+        <MIconButton label="Alertes" onClick={onAlerts}>
+          <Bell />
+        </MIconButton>
+        {!!alertCount && alertCount > 0 && (
+          <span className="pointer-events-none absolute top-2 right-2.5 size-2 rounded-full bg-m-love ring-2 ring-white" />
+        )}
+      </span>
       <UserMenu />
     </header>
   )
@@ -178,8 +183,8 @@ function OfflineBanner() {
   const online = useOnline()
   if (online) return null
   return (
-    <div role="status" className="flex items-center gap-3 rounded-[22px] bg-m-ink px-5 py-3 text-sm text-white">
-      <WifiOff className="size-4 shrink-0 text-m-lime" />
+    <div role="status" className="flex items-center gap-3 rounded-[20px] bg-m-ink px-5 py-3 text-sm text-white">
+      <WifiOff className="size-4 shrink-0" />
       Tu es hors ligne. Les articles déjà chargés restent consultables ; le reste se mettra à jour au retour de la connexion.
     </div>
   )
@@ -215,10 +220,9 @@ function UserMenu() {
             type="button"
             aria-label="Menu du compte"
             data-tour="user-menu"
-            className="flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-m-ink pr-1.5 pl-1.5 text-white sm:pr-4"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-m-ink/40"
           >
-            <MAvatar name={user?.pseudo} className="ring-m-ink" />
-            <span className="max-w-[12ch] truncate text-[13px] font-medium max-sm:hidden">{user?.pseudo ?? "Compte"}</span>
+            <MAvatar name={user?.pseudo} className="size-11 bg-m-ink text-[13px] text-white" />
           </button>
         }
       />
@@ -259,11 +263,11 @@ function UserMenu() {
     >
       <ol className="flex flex-col gap-2 text-sm">
         <li className="flex items-center gap-3 rounded-2xl bg-m-surface-2 px-4 py-3">
-          <span className="font-mono text-[11px] text-m-muted">1</span>
+          <span className="text-[12px] font-semibold text-m-muted">1</span>
           Touche le bouton Partager <Share className="size-4 text-m-soft" /> en bas de Safari.
         </li>
         <li className="flex items-center gap-3 rounded-2xl bg-m-surface-2 px-4 py-3">
-          <span className="font-mono text-[11px] text-m-muted">2</span>
+          <span className="text-[12px] font-semibold text-m-muted">2</span>
           Choisis « Sur l’écran d’accueil », puis « Ajouter ».
         </li>
       </ol>
@@ -286,7 +290,6 @@ const PRIMARY_NAV: { view: ActiveNav; label: string; icon: typeof Inbox; countKe
 
 const SECONDARY_NAV: { view: ActiveNav; label: string; icon: typeof Inbox }[] = [
   { view: { type: "recherche" }, label: "Recherche multilingue", icon: Languages },
-  { view: { type: "duediligence" }, label: "Due diligence", icon: Network },
   { view: { type: "dashboard" }, label: "Tableau de bord", icon: Gauge },
   { view: { type: "marches" }, label: "Marchés", icon: LineChart },
 ]
@@ -313,17 +316,17 @@ function NavItem({
       data-tour={tourId}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-10 w-full cursor-pointer items-center gap-3 rounded-full px-3.5 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-lime",
-        active ? "bg-m-ink text-white" : "text-m-strong hover:bg-m-surface-3 hover:text-m-ink"
+        "flex h-11 w-full cursor-pointer items-center gap-3 rounded-full px-4 text-left text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/40",
+        active ? "bg-m-ink text-white" : "text-m-ink hover:bg-m-surface/70"
       )}
     >
-      <Icon className={cn("size-4 shrink-0", active ? "text-m-lime" : "text-m-soft")} />
+      <Icon className={cn("size-[18px] shrink-0", active ? "text-white" : "text-m-soft")} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count !== undefined && count > 0 && (
         <span
           className={cn(
-            "min-w-6 rounded-full px-1.5 py-0.5 text-center font-mono text-[10px] tabular-nums",
-            active ? "bg-white/15 text-white" : "bg-m-surface-3 text-m-soft"
+            "min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums",
+            active ? "bg-white/20 text-white" : "bg-m-surface text-m-soft"
           )}
         >
           {count > 999 ? "999+" : count}
@@ -400,26 +403,26 @@ function SidebarPanel({
     <nav
       aria-label="Navigation principale"
       className={cn(
-        "flex h-full flex-col overflow-hidden rounded-[28px] bg-m-surface/85 shadow-[inset_0_0_0_1px_rgba(255,255,255,.7),0_10px_30px_rgba(15,17,15,.08)] backdrop-blur-xl",
+        "flex h-full flex-col overflow-hidden",
         className
       )}
     >
       {/* Marque */}
-      <div className="flex h-[68px] shrink-0 items-center gap-2.5 px-5">
+      <div className="flex h-[52px] shrink-0 items-center gap-2.5 px-4">
         <BrandMark className="flex-1" />
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Fermer le menu"
-            className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-m-surface-3 text-m-soft"
+            className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-m-surface-3 text-m-ink"
           >
             <X className="size-4" />
           </button>
         )}
       </div>
 
-      <div className="flex flex-col gap-0.5 px-3">
+      <div className="mt-4 flex flex-col gap-1">
         {PRIMARY_NAV.map((item) => (
           <NavItem
             key={item.view.type}
@@ -431,7 +434,7 @@ function SidebarPanel({
             tourId={`nav-${item.view.type}`}
           />
         ))}
-        <div className="mx-3.5 my-2 h-px bg-m-surface-4" />
+        <div className="mx-4 my-2 h-px bg-m-ink/8" />
         <div data-tour="nav-secondary" className="flex flex-col gap-0.5">
           {SECONDARY_NAV.map((item) => (
             <NavItem
@@ -446,14 +449,14 @@ function SidebarPanel({
       </div>
 
       {/* Flux suivis */}
-      <div data-tour="flux-list" className="mx-1 mt-2 shrink-0 rounded-[22px] px-2 pt-2 pb-1">
+      <div data-tour="flux-list" className="mt-4 shrink-0 px-1">
       <div className="flex items-center justify-between px-2">
         <button
           type="button"
           onClick={() => onNavigate({ type: "gestion" })}
           title="Gérer mes flux"
           className={cn(
-            "cursor-pointer font-mono text-[10px] tracking-wide uppercase hover:text-m-ink",
+            "cursor-pointer text-[13px] font-semibold hover:text-m-ink",
             active.type === "gestion" ? "text-m-ink underline underline-offset-4" : "text-m-muted"
           )}
         >
@@ -464,7 +467,7 @@ function SidebarPanel({
           onClick={() => setAddOpen(true)}
           aria-label="Ajouter un flux"
           data-tour="flux-add"
-          className="flex size-7 cursor-pointer items-center justify-center rounded-full bg-m-lime text-m-ink transition hover:brightness-95"
+          className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-m-ink text-white transition hover:opacity-90"
         >
           <Plus className="size-4" />
         </button>
@@ -476,17 +479,17 @@ function SidebarPanel({
           value={feedSearch}
           onChange={(e) => setFeedSearch(e.target.value)}
           placeholder="Filtrer les flux…"
-          className="h-9 w-full rounded-full bg-m-surface-2 pr-3 pl-9 text-[13px] outline-none placeholder:text-m-muted focus-visible:ring-2 focus-visible:ring-m-lime"
+          className="h-10 w-full rounded-full bg-m-surface pr-3 pl-9 text-[13px] shadow-[0_1px_2px_rgba(0,0,0,0.04)] outline-none placeholder:text-m-muted focus-visible:ring-2 focus-visible:ring-m-ink/30"
         />
       </div>
       </div>
 
-      <div className="m-fade-top mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-4">
+      <div className="m-fade-top mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pt-3 pb-4">
         {feeds.length === 0 && (
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="w-full cursor-pointer rounded-2xl border border-dashed border-m-ring p-4 text-left text-[13px] text-m-soft hover:bg-m-surface-2"
+            className="w-full cursor-pointer rounded-[16px] bg-m-surface p-4 text-left text-[13px] text-m-soft hover:bg-m-surface-2"
           >
             Aucun flux suivi pour l’instant. <span className="font-medium text-m-ink">Ajoute ta première source →</span>
           </button>
@@ -503,7 +506,7 @@ function SidebarPanel({
                 <ChevronRight className={cn("size-3.5 transition-transform", isOpen && "rotate-90")} />
                 {group.pinned && <Pin className="size-3 rotate-45" />}
                 <span className="truncate">{group.label}</span>
-                <span className="ml-auto font-mono text-[10px] text-m-muted">{group.feeds.length}</span>
+                <span className="ml-auto text-[11px] text-m-muted tabular-nums">{group.feeds.length}</span>
               </button>
               {isOpen &&
                 group.feeds.map((feed) => {
@@ -518,14 +521,17 @@ function SidebarPanel({
                         aria-current={isActive ? "page" : undefined}
                         title={feed.nom}
                         className={cn(
-                          "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-xl pr-9 pl-3 text-left text-[13px] transition-colors",
-                          isActive ? "bg-m-lime-soft font-medium text-m-ink" : "text-m-body hover:bg-m-surface-2"
+                          "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-full pr-9 pl-3 text-left text-[13px] transition-colors",
+                          isActive ? "bg-m-surface font-medium text-m-ink shadow-[0_1px_2px_rgba(0,0,0,0.05)]" : "text-m-body hover:bg-m-surface/70"
                         )}
                       >
-                        <span
-                          className="size-2 shrink-0 rounded-full ring-2 ring-m-surface"
-                          style={{ backgroundColor: color ?? "#b5b5b0" }}
-                        />
+                        {feed.logo ? (
+                          <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]">
+                            <img src={feed.logo} alt="" className="size-4 object-contain" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+                          </span>
+                        ) : (
+                          <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color ?? "#b4b9c4" }} />
+                        )}
                         <span className="min-w-0 flex-1 truncate">{feed.nom}</span>
                       </button>
                       <MMenu>

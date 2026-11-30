@@ -82,17 +82,17 @@ function MarketTile({
     <button
       type="button"
       onClick={onClick}
-      className="flex min-w-0 cursor-pointer flex-col rounded-[22px] bg-m-surface-2 p-4 text-left transition-colors outline-none hover:bg-m-surface-3 focus-visible:ring-2 focus-visible:ring-m-lime"
+      className="flex min-w-0 cursor-pointer flex-col rounded-[16px] bg-m-surface-2 p-4 text-left transition-colors outline-none hover:bg-m-surface-3 focus-visible:ring-2 focus-visible:ring-m-shiraz"
     >
       <span className="flex items-center justify-between gap-2">
         <span className="truncate text-[12px] text-m-soft">{label}</span>
-        <Variation value={variation} className="shrink-0 font-mono text-[11px]" />
+        <Variation value={variation} className="shrink-0 text-[12px]" />
       </span>
       <span className="mt-4 flex items-baseline gap-1.5">
-        <span className="truncate text-[30px] leading-none font-light tracking-[-0.05em] tabular-nums">{value}</span>
+        <span className="truncate text-[30px] leading-none font-semibold tracking-[-0.02em] tabular-nums">{value}</span>
         {unit && <span className="text-[11px] text-m-muted">{unit}</span>}
       </span>
-      <span className="mt-3 font-mono text-[10px] text-m-muted">{formatDate(timestamp)}</span>
+      <span className="mt-3 text-[12px] text-m-muted">{formatDate(timestamp)}</span>
       {note && <span className="mt-1 text-[11px] leading-snug text-m-soft italic">{note}</span>}
     </button>
   )
@@ -154,7 +154,7 @@ export function MarchesView() {
   return (
     <div className="flex flex-col gap-[18px]">
       <MarketTicker items={tickerItems} />
-      <p className="px-1 font-mono text-[11px] leading-relaxed text-m-soft">
+      <p className="px-1 text-[12px] leading-relaxed text-m-soft">
         Devises et matières premières : mise à jour toutes les 15 min (8 h pour le pétrole). Indices US (SPX, DJI, IXIC) :
         toutes les 10 min. Autres indices : clôture unique quotidienne.
       </p>
@@ -164,13 +164,13 @@ export function MarchesView() {
           <MSkeleton className="h-6 w-40" />
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {Array.from({ length: 4 }, (_, i) => (
-              <MSkeleton key={i} className="h-32 rounded-[22px]" />
+              <MSkeleton key={i} className="h-32 rounded-[16px]" />
             ))}
           </div>
         </MCard>
       )}
       {kpisError && !loading && (
-        <div role="alert" className="rounded-[22px] bg-m-peach px-5 py-4 text-sm text-m-orange-text">
+        <div role="alert" className="rounded-[16px] bg-m-peach px-5 py-4 text-sm text-m-orange-text">
           Impossible de charger les cours.
         </div>
       )}
@@ -302,7 +302,7 @@ function Historique({ target }: { target: HistoriqueTarget }) {
             <div key={item.id} className="flex items-center justify-between gap-3 rounded-2xl bg-m-surface-2 px-4 py-2.5">
               <div>
                 <p className="text-[15px] font-medium tabular-nums">{item.primary}</p>
-                <p className="font-mono text-[11px] text-m-soft">{formatDate(item.recorded_at)}</p>
+                <p className="text-[12px] text-m-soft">{formatDate(item.recorded_at)}</p>
               </div>
               <Variation value={item.variation_24h} className="font-mono text-[12px]" />
             </div>

@@ -26,7 +26,7 @@ export default function Account() {
       ) : (
         <div className="flex flex-col gap-[18px]">
           <MSkeleton className="h-28 w-2/3 rounded-3xl" />
-          <MSkeleton className="h-64 rounded-[32px]" />
+          <MSkeleton className="h-64 rounded-[28px]" />
         </div>
       )}
     </MainLayout>
@@ -211,10 +211,11 @@ function AccountContent({ user }: { user: User }) {
 
   return (
     <>
-      <div className="flex items-end justify-between gap-4">
-        <MHero title={`${user.pseudo}.`} subtitle={user.mail} />
-        <MAvatar name={user.pseudo} className="mb-1 size-16 shrink-0 text-[18px] ring-4 max-sm:hidden" />
-      </div>
+      <MHero
+        title={`${user.pseudo}.`}
+        subtitle={user.mail}
+        aside={<MAvatar name={user.pseudo} className="size-20 shrink-0 bg-m-lime text-[22px] text-m-ink ring-0 max-sm:hidden" />}
+      />
 
       <div className="grid gap-[18px] lg:grid-cols-2">
         <MCard>
@@ -270,7 +271,7 @@ function AccountContent({ user }: { user: User }) {
           />
           <div className="mt-auto flex flex-col gap-4 pt-8">
             <div className="flex items-center gap-3">
-              {twoFactorEnabled ? <ShieldCheck className="size-9 text-m-lime" /> : <ShieldOff className="size-9 text-white/40" />}
+              {twoFactorEnabled ? <ShieldCheck className="size-9 text-white" /> : <ShieldOff className="size-9 text-white/40" />}
               <p className="text-sm text-white/70">
                 {checkingStatus
                   ? "Vérification…"
@@ -350,7 +351,7 @@ function AccountContent({ user }: { user: User }) {
       >
         {setupStep === "qr" && (
           <>
-            <div className="flex justify-center rounded-[22px] bg-m-surface-2 p-5">
+            <div className="flex justify-center rounded-[16px] bg-m-surface-2 p-5">
               {qrCode && <img src={qrCode} alt="QR code de double authentification" className="size-48 rounded-xl" />}
             </div>
             <MButton onClick={() => setSetupStep("verify")} className="w-full">

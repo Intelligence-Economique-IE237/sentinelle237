@@ -1,15 +1,20 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Bookmark, BookmarkCheck, Eye, EyeOff, PenLine, Rss } from "lucide-react"
-import { MPopover, MPopoverContent, MPopoverTrigger } from "@/components/mira/menu"
+import { Ban, Bookmark, Clapperboard, Eye, EyeOff, ExternalLink, Heart, Lightbulb, MoreVertical, PenLine, Rss, Share2 } from "lucide-react"
+import { MMenu, MMenuContent, MMenuItem, MMenuTrigger } from "@/components/mira/menu"
 import { MButton, MSkeleton, MTextarea } from "@/components/mira/mira"
+import { colorFor, initials } from "@/components/mira/mira-styles"
+import type { ReactionArticle } from "@/lib/api/types"
+import type { SignalSource } from "@/lib/api/articles"
 import { cn } from "@/lib/utils"
-import { formatTime, groupByDateSection, type DisplayArticle } from "./articleUtils"
+import { groupByDateSection, timeAgo, type DisplayArticle } from "./articleUtils"
 
 export interface ArticleHandlers {
   onOpen: (article: DisplayArticle) => void
-  onToggleRead: (id: string, currentRead: boolean, e: React.MouseEvent) => void
-  onToggleSaved: (id: string, e: React.MouseEvent) => void
+  onToggleRead: (id: string, currentRead: boolean, e?: React.MouseEvent) => void
+  onToggleSaved: (id: string, e?: React.MouseEvent) => void
+  onReact: (article: DisplayArticle, reaction: ReactionArticle | null, source: SignalSource) => void
+  onShare: (article: DisplayArticle, source: SignalSource) => void
   openNoteId: string | null
   onOpenNoteChange: (id: string | null) => void
   noteDraft: string
@@ -18,150 +23,297 @@ export interface ArticleHandlers {
 }
 
 /* ------------------------------------------------------------------ */
-/* Tuile article : image (radius 16), texte dessous, heure             */
+/* Pastille de source                                                  */
 /* ------------------------------------------------------------------ */
 
-const ACTION_BTN =
-  "flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/80 text-m-ink backdrop-blur-md transition-colors hover:bg-white"
+export function SourceAvatar({ name, logo, className }: { name: string; logo?: string | null; className?: string }) {
+  const [failed, setFailed] = useState(false)
+  if (logo && !failed) {
+    return (
+      <span
+        aria-hidden
+        className={cn("flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]", className)}
+      >
+        <img src={logo} alt="" className="size-[70%] object-contain" onError={() => setFailed(true)} />
+      </span>
+    )
+  }
+  return (
+    <span
+      aria-hidden
+      className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white", className)}
+      style={{ backgroundColor: colorFor(name) }}
+    >
+      {initials(name)}
+    </span>
+  )
+}
 
-export function ArticleTile({
+/* ------------------------------------------------------------------ */
+/* Réactions                                                           */
+/* ------------------------------------------------------------------ */
+
+const REACTIONS: { value: ReactionArticle; label: string; icon: typeof Heart }[] = [
+  { value: "aime", label: "J’aime", icon: Heart },
+  { value: "pertinent", label: "Pertinent", icon: Lightbulb },
+  { value: "pas_interesse", label: "Pas intéressé", icon: Ban },
+]
+
+const PILL_BTN =
+  "flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-m-line bg-m-surface px-2.5 text-[12px] font-medium text-m-ink transition-colors outline-none hover:bg-m-surface-2 focus-visible:ring-2 focus-visible:ring-m-ink/30 [&_svg]:size-4"
+
+export function ReactionBar({
   article,
   handlers,
-  timeOnly = false,
-  revealDelay = 0,
+  source,
 }: {
   article: DisplayArticle
   handlers: ArticleHandlers
-  timeOnly?: boolean
-  revealDelay?: number
+  source: SignalSource
 }) {
-  const { onOpen, onToggleRead, onToggleSaved, openNoteId, onOpenNoteChange, noteDraft, onNoteDraftChange, onSaveAnnotation } =
-    handlers
-  const time = formatTime(article.publishedAt, timeOnly)
-
   return (
-    <article className="group m-reveal relative flex min-w-0 flex-col" style={{ animationDelay: `${revealDelay}ms` }}>
+    <div className="flex items-center gap-1.5">
+      {REACTIONS.map(({ value, label, icon: Icon }) => {
+        const active = article.reaction === value
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={active}
+            aria-label={label}
+            title={label}
+            onClick={() => handlers.onReact(article, active ? null : value, source)}
+            className={cn(PILL_BTN, active && "border-m-ink bg-m-ink text-white hover:bg-m-ink")}
+          >
+            <Icon className={cn(active && value === "aime" && "fill-m-love text-m-love")} />
+          </button>
+        )
+      })}
+      <span className="flex-1" />
       <button
         type="button"
-        onClick={() => onOpen(article)}
-        className="relative block aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-2xl bg-m-surface-4 outline-none focus-visible:ring-3 focus-visible:ring-m-lime"
-        aria-label={`Ouvrir : ${article.title}`}
+        aria-pressed={article.savedForLater}
+        aria-label={article.savedForLater ? "Retirer de « À lire plus tard »" : "À lire plus tard"}
+        title={article.savedForLater ? "Retirer de « À lire plus tard »" : "À lire plus tard"}
+        onClick={(e) => handlers.onToggleSaved(article.id_article, e)}
+        className={cn(PILL_BTN, article.savedForLater && "border-m-ink bg-m-ink text-white hover:bg-m-ink")}
       >
-        {article.imageUrl ? (
-          <img
-            src={article.imageUrl}
-            alt=""
-            loading="lazy"
-            className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.035]"
-            onError={(e) => {
-              e.currentTarget.style.display = "none"
-            }}
-          />
-        ) : (
-          <span className="flex size-full items-center justify-center bg-gradient-to-br from-m-surface-3 to-m-panel">
-            <Rss className="size-7 text-m-ring" />
-          </span>
-        )}
-        {!article.read && (
-          <span className="absolute top-3 left-3 flex h-[22px] items-center gap-1.5 rounded-full bg-m-ink/80 pr-2.5 pl-2 text-[10px] font-medium text-white backdrop-blur-md">
-            <span className="size-1.5 rounded-full bg-m-lime" />
-            Nouveau
-          </span>
-        )}
+        <Bookmark className={cn(article.savedForLater && "fill-current")} />
       </button>
+      <button type="button" aria-label="Partager" title="Partager" onClick={() => handlers.onShare(article, source)} className={PILL_BTN}>
+        <Share2 />
+      </button>
+    </div>
+  )
+}
 
-      {/* Actions rapides, au survol (toujours visibles sur écran tactile) */}
-      <div
-        className={cn(
-          "absolute top-2.5 right-2.5 flex gap-1.5 transition-opacity",
-          "opacity-100 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100",
-          openNoteId === article.id_article && "lg:opacity-100"
-        )}
-      >
+/* ------------------------------------------------------------------ */
+/* Carte d'article (modèle « News Hub »)                               */
+/* ------------------------------------------------------------------ */
+
+export function ArticleCard({
+  article,
+  handlers,
+  revealDelay = 0,
+  className,
+}: {
+  article: DisplayArticle
+  handlers: ArticleHandlers
+  revealDelay?: number
+  className?: string
+}) {
+  const { onOpen, onToggleRead, openNoteId, onOpenNoteChange, noteDraft, onNoteDraftChange, onSaveAnnotation } = handlers
+  const noteOpen = openNoteId === article.id_article
+
+  if (article.reaction === "pas_interesse") {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-[24px] bg-m-surface/70 px-5 py-4 text-[13px] text-m-soft">
+        <span className="min-w-0">Article masqué : on t’en proposera moins de ce genre.</span>
         <button
           type="button"
-          className={ACTION_BTN}
-          onClick={(e) => onToggleRead(article.id_article, article.read, e)}
-          title={article.read ? "Marquer comme non lu" : "Marquer comme lu"}
-          aria-label={article.read ? "Marquer comme non lu" : "Marquer comme lu"}
+          className="shrink-0 cursor-pointer font-semibold text-m-ink hover:opacity-70"
+          onClick={() => handlers.onReact(article, null, "fil")}
         >
-          {article.read ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+          Annuler
         </button>
-        <button
-          type="button"
-          className={cn(ACTION_BTN, article.savedForLater && "bg-m-lime hover:bg-m-lime")}
-          onClick={(e) => onToggleSaved(article.id_article, e)}
-          title={article.savedForLater ? "Retirer de « À lire plus tard »" : "À lire plus tard"}
-          aria-label={article.savedForLater ? "Retirer de « À lire plus tard »" : "À lire plus tard"}
-        >
-          {article.savedForLater ? <BookmarkCheck className="size-3.5" /> : <Bookmark className="size-3.5" />}
-        </button>
-        <MPopover
-          open={openNoteId === article.id_article}
-          onOpenChange={(open) => onOpenNoteChange(open ? article.id_article : null)}
-        >
-          <MPopoverTrigger
+      </div>
+    )
+  }
+
+  return (
+    <article
+      className={cn("m-reveal flex min-w-0 flex-col rounded-[24px] bg-m-surface p-3.5 shadow-[var(--m-card-shadow)] sm:p-4", className)}
+      style={{ animationDelay: `${revealDelay}ms` }}
+    >
+      <header className="flex items-center gap-2.5">
+        <SourceAvatar name={article.feedName || "Source"} logo={article.feedLogo} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold">{article.feedName || "Source"}</p>
+          <p className="mt-px flex items-center gap-1.5 text-[12px] text-m-soft">
+            {timeAgo(article.publishedAt)}
+            {!article.read && (
+              <>
+                <span aria-hidden>·</span>
+                <span className="font-medium text-m-green">Nouveau</span>
+              </>
+            )}
+          </p>
+        </div>
+        <MMenu>
+          <MMenuTrigger
             render={
               <button
                 type="button"
-                className={cn(ACTION_BTN, article.annotation && "bg-m-lime hover:bg-m-lime")}
-                onClick={() => onNoteDraftChange(article.annotation ?? "")}
-                title="Annoter"
-                aria-label="Annoter"
+                aria-label="Plus d’options"
+                className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-m-line bg-m-surface text-m-ink hover:bg-m-surface-2"
               >
-                <PenLine className="size-3.5" />
+                <MoreVertical className="size-4" />
               </button>
             }
           />
-          <MPopoverContent align="end" className="flex w-72 flex-col gap-3 rounded-[22px]">
-            <MTextarea
-              placeholder="Ta note sur cet article…"
-              value={noteDraft}
-              onChange={(e) => onNoteDraftChange(e.target.value)}
-              rows={4}
-              className="min-h-24"
-            />
-            <MButton size="sm" className="w-full" onClick={() => onSaveAnnotation(article.id_article)}>
-              Enregistrer la note
-            </MButton>
-          </MPopoverContent>
-        </MPopover>
-      </div>
+          <MMenuContent align="end" sideOffset={6} className="w-56">
+            <MMenuItem onClick={() => onToggleRead(article.id_article, article.read)}>
+              {article.read ? <EyeOff /> : <Eye />} {article.read ? "Marquer comme non lu" : "Marquer comme lu"}
+            </MMenuItem>
+            <MMenuItem
+              onClick={() => {
+                onNoteDraftChange(article.annotation ?? "")
+                onOpenNoteChange(article.id_article)
+              }}
+            >
+              <PenLine /> {article.annotation ? "Modifier ma note" : "Annoter"}
+            </MMenuItem>
+            {article.url && (
+              <MMenuItem onClick={() => window.open(article.url, "_blank", "noopener,noreferrer")}>
+                <ExternalLink /> Ouvrir la source
+              </MMenuItem>
+            )}
+          </MMenuContent>
+        </MMenu>
+      </header>
 
-      <div className="mt-3 flex items-center gap-2 font-mono text-[11px] text-m-soft">
-        {article.feedName && <span className="min-w-0 truncate">{article.feedName}</span>}
-        {article.feedName && time && <span className="text-m-ring">·</span>}
-        {time && (
-          <time dateTime={article.publishedAt} className="shrink-0 tabular-nums">
-            {time}
-          </time>
-        )}
-      </div>
       <button
         type="button"
         onClick={() => onOpen(article)}
-        className={cn(
-          "mt-1.5 cursor-pointer text-left text-[16px] leading-[1.3] font-medium tracking-[-0.02em] text-pretty outline-none hover:underline hover:decoration-m-ring hover:underline-offset-4 focus-visible:underline",
-          article.read ? "text-m-strong" : "text-m-ink"
-        )}
+        className="mt-3 cursor-pointer text-left outline-none focus-visible:underline"
+        aria-label={`Lire : ${article.title}`}
       >
-        <span className="line-clamp-2">{article.title}</span>
+        <h3 className={cn("line-clamp-3 text-[17px] leading-[1.3] font-semibold text-pretty", article.read && "text-m-strong")}>
+          {article.title}
+        </h3>
+        {article.imageUrl ? (
+          <span className="mt-3 block aspect-[16/10] w-full overflow-hidden rounded-[16px] bg-m-surface-4">
+            <img
+              src={article.imageUrl}
+              alt=""
+              loading="lazy"
+              className="size-full object-cover"
+              onError={(e) => {
+                const parent = e.currentTarget.parentElement
+                if (parent) parent.style.display = "none"
+              }}
+            />
+          </span>
+        ) : (
+          article.excerpt && <p className="mt-2 line-clamp-3 text-[14px] leading-[1.55] text-m-body">{article.excerpt}</p>
+        )}
       </button>
-      {article.excerpt && <p className="mt-1.5 line-clamp-2 text-[13px] leading-[1.5] text-m-soft">{article.excerpt}</p>}
-      {article.annotation && (
-        <p className="mt-2 line-clamp-2 rounded-xl bg-m-lime-soft px-3 py-2 text-[12px] leading-snug text-m-strong">
+
+      {article.annotation && !noteOpen && (
+        <p className="mt-3 line-clamp-2 rounded-[12px] bg-m-surface-2 px-3 py-2 text-[13px] leading-snug text-m-strong">
+          <PenLine className="mr-1.5 inline size-3.5 text-m-soft" />
           {article.annotation}
         </p>
       )}
+      {noteOpen && (
+        <div className="mt-3 flex flex-col gap-2">
+          <MTextarea
+            autoFocus
+            placeholder="Ta note sur cet article…"
+            value={noteDraft}
+            onChange={(e) => onNoteDraftChange(e.target.value)}
+            rows={3}
+            className="min-h-20"
+          />
+          <div className="flex justify-end gap-2">
+            <MButton variant="white" size="sm" onClick={() => onOpenNoteChange(null)}>
+              Annuler
+            </MButton>
+            <MButton size="sm" onClick={() => onSaveAnnotation(article.id_article)}>
+              Enregistrer
+            </MButton>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-3">
+        <ReactionBar article={article} handlers={handlers} source="fil" />
+      </div>
     </article>
   )
 }
 
 /* ------------------------------------------------------------------ */
-/* Grille + défilement infini                                          */
+/* Pile « À la une » : la carte principale avec deux sources en retrait */
 /* ------------------------------------------------------------------ */
 
-const GRID = "grid grid-cols-1 gap-x-5 gap-y-9 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+function Deck({
+  articles,
+  handlers,
+  onOpenScroller,
+}: {
+  articles: DisplayArticle[]
+  handlers: ArticleHandlers
+  onOpenScroller?: () => void
+}) {
+  const [first, second, third] = articles
+  if (!first) return null
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-[18px] font-bold">À la une</h2>
+        {onOpenScroller && (
+          <button
+            type="button"
+            onClick={onOpenScroller}
+            className="flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold text-m-ink hover:opacity-70"
+          >
+            <Clapperboard className="size-4" /> Mode défilement
+          </button>
+        )}
+      </div>
+      <div className="relative">
+        {third && (
+          <div aria-hidden className="mx-9 flex h-[56px] items-start gap-2 rounded-t-[22px] bg-m-surface/55 px-3.5 pt-2.5 text-[13px] text-m-muted">
+            <SourceAvatar name={third.feedName} logo={third.feedLogo} className="size-7 text-[9px] opacity-50" />
+            <span className="truncate pt-1">{third.feedName}</span>
+          </div>
+        )}
+        {second && (
+          <div
+            aria-hidden
+            className={cn(
+              "mx-[18px] flex h-[56px] items-start gap-2 rounded-t-[22px] bg-m-surface/80 px-3.5 pt-2.5 text-[13px] text-m-soft",
+              third && "-mt-7"
+            )}
+          >
+            <SourceAvatar name={second.feedName} logo={second.feedLogo} className="size-7 text-[9px] opacity-70" />
+            <span className="truncate pt-1">{second.feedName}</span>
+          </div>
+        )}
+        <div className={cn("relative", second && "-mt-6")}>
+          <ArticleCard article={first} handlers={handlers} className="shadow-[0_12px_30px_rgba(40,70,50,0.12)]" />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Fil (une colonne centrée) + défilement infini                       */
+/* ------------------------------------------------------------------ */
+
+const COLUMN = "mx-auto flex w-full max-w-[600px] flex-col gap-4"
 
 /** Déclenche `onReveal` quand le bas de la liste approche du viewport. */
 function RevealSentinel({ onReveal, active }: { onReveal: () => void; active: boolean }) {
@@ -174,7 +326,7 @@ function RevealSentinel({ onReveal, active }: { onReveal: () => void; active: bo
     const el = ref.current
     if (!el || !active) return
     const observer = new IntersectionObserver((entries) => entries[0]?.isIntersecting && cb.current(), {
-      rootMargin: "0px 0px 700px 0px",
+      rootMargin: "0px 0px 900px 0px",
     })
     observer.observe(el)
     return () => observer.disconnect()
@@ -191,6 +343,9 @@ export function ArticleGrid({
   groupByDate = false,
   step = 12,
   empty,
+  toolbar,
+  deck = false,
+  onOpenScroller,
 }: {
   articles: DisplayArticle[]
   handlers: ArticleHandlers
@@ -198,70 +353,112 @@ export function ArticleGrid({
   hasMore: boolean
   onReveal: () => void
   groupByDate?: boolean
-  /** Taille d'une tranche, pour décaler l'animation des tuiles d'une même tranche. */
   step?: number
   empty: React.ReactNode
+  /** Filtres affichés au-dessus du fil (pastilles de catégories). */
+  toolbar?: React.ReactNode
+  /** Affiche la première carte en pile « À la une ». */
+  deck?: boolean
+  onOpenScroller?: () => void
 }) {
+  const delay = (i: number) => (i % step) * 40
+
+  let body: React.ReactNode
   if (loading && articles.length === 0) {
-    return (
-      <div className={GRID}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="flex flex-col gap-3">
-            <MSkeleton className="aspect-[16/10] w-full rounded-2xl" />
-            <MSkeleton className="h-3 w-1/3" />
-            <MSkeleton className="h-5 w-11/12" />
-          </div>
-        ))}
+    body = Array.from({ length: 3 }, (_, i) => (
+      <div key={i} className="flex flex-col gap-3 rounded-[24px] bg-m-surface p-4">
+        <div className="flex items-center gap-2.5">
+          <MSkeleton className="size-10 rounded-full" />
+          <MSkeleton className="h-4 w-1/3" />
+        </div>
+        <MSkeleton className="h-5 w-11/12" />
+        <MSkeleton className="aspect-[16/10] w-full rounded-[16px]" />
       </div>
+    ))
+  } else if (articles.length === 0) {
+    body = empty
+  } else if (groupByDate) {
+    body = groupByDateSection(articles).map((group, gi, all) => {
+      const offset = all.slice(0, gi).reduce((n, g) => n + g.items.length, 0)
+      return (
+        <section key={group.label} className="flex flex-col gap-4">
+          <h2 className="pt-2 text-[18px] font-bold first-letter:uppercase">{group.label}</h2>
+          {group.items.map((a, i) => (
+            <ArticleCard key={a.id_article} article={a} handlers={handlers} revealDelay={delay(offset + i)} />
+          ))}
+        </section>
+      )
+    })
+  } else if (deck) {
+    body = (
+      <>
+        <Deck articles={articles.slice(0, 3)} handlers={handlers} onOpenScroller={onOpenScroller} />
+        {articles.length > 1 && <h2 className="pt-4 text-[18px] font-bold">Tous les articles</h2>}
+        {articles.slice(1).map((a, i) => (
+          <ArticleCard key={a.id_article} article={a} handlers={handlers} revealDelay={delay(i)} />
+        ))}
+      </>
     )
+  } else {
+    body = articles.map((a, i) => <ArticleCard key={a.id_article} article={a} handlers={handlers} revealDelay={delay(i)} />)
   }
 
-  if (articles.length === 0) return <>{empty}</>
-
-  const delay = (i: number) => (i % step) * 45
-
   return (
-    <div className="flex flex-col gap-10">
-      {groupByDate ? (
-        groupByDateSection(articles).map((group, gi, all) => {
-          const offset = all.slice(0, gi).reduce((n, g) => n + g.items.length, 0)
-          return (
-            <section key={group.label} className="flex flex-col gap-5">
-              <h2 className="flex items-center gap-3 font-mono text-[11px] tracking-wide text-m-soft uppercase">
-                {group.label}
-                <span className="h-px flex-1 bg-m-ring/60" />
-                <span className="tabular-nums">{group.items.length}</span>
-              </h2>
-              <div className={GRID}>
-                {group.items.map((a, i) => (
-                  <ArticleTile key={a.id_article} article={a} handlers={handlers} timeOnly revealDelay={delay(offset + i)} />
-                ))}
-              </div>
-            </section>
-          )
-        })
-      ) : (
-        <div className={GRID}>
-          {articles.map((a, i) => (
-            <ArticleTile key={a.id_article} article={a} handlers={handlers} revealDelay={delay(i)} />
-          ))}
-        </div>
+    <div className={COLUMN}>
+      {toolbar}
+      {body}
+      {articles.length > 0 && (
+        <>
+          <RevealSentinel onReveal={onReveal} active={hasMore} />
+          <p className="flex items-center justify-center gap-2 pb-4 text-[12px] text-m-soft">
+            {hasMore ? (
+              "Chargement de la suite…"
+            ) : (
+              <>
+                <Rss className="size-3.5" />
+                Tu es à jour · {articles.length} article{articles.length > 1 ? "s" : ""}
+              </>
+            )}
+          </p>
+        </>
       )}
+    </div>
+  )
+}
 
-      <RevealSentinel onReveal={onReveal} active={hasMore} />
-      <p className="flex items-center justify-center gap-2 pb-4 font-mono text-[11px] text-m-muted">
-        {hasMore ? (
-          <>
-            <span className="size-1.5 animate-pulse rounded-full bg-m-green" />
-            Chargement de la suite…
-          </>
-        ) : (
-          <>
-            <span className="size-1.5 rounded-full bg-m-ring" />
-            Tu es à jour · {articles.length} article{articles.length > 1 ? "s" : ""}
-          </>
-        )}
-      </p>
+/* ------------------------------------------------------------------ */
+/* Pastilles de filtre (catégories)                                    */
+/* ------------------------------------------------------------------ */
+
+export function FilterChips<T extends string>({
+  value,
+  onChange,
+  items,
+}: {
+  value: T
+  onChange: (v: T) => void
+  items: { value: T; label: string }[]
+}) {
+  return (
+    <div role="tablist" aria-label="Filtrer" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      {items.map((item) => {
+        const active = item.value === value
+        return (
+          <button
+            key={item.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(item.value)}
+            className={cn(
+              "h-[38px] shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/30",
+              active ? "bg-m-ink text-white" : "bg-m-surface text-m-strong shadow-[0_1px_2px_rgba(0,0,0,0.04)] hover:text-m-ink"
+            )}
+          >
+            {item.label}
+          </button>
+        )
+      })}
     </div>
   )
 }

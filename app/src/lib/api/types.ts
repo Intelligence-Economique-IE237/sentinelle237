@@ -180,6 +180,8 @@ export interface TimelineResponse {
   pagination: { total: number; page: number; limit: number; totalPages: number }
 }
 
+export type ReactionArticle = "aime" | "pertinent" | "pas_interesse"
+
 export interface FluxArticle {
   id_article: string
   titre: string
@@ -189,6 +191,7 @@ export interface FluxArticle {
   date_publication: string
   lu: boolean
   favori: boolean
+  reaction?: ReactionArticle | null
   note?: string | null
 }
 
@@ -207,6 +210,13 @@ export interface ArticleFavori {
   lien: string
   note: string | null
   favori: boolean
+  reaction?: ReactionArticle | null
+  flux_id?: string
+  flux?: { nom: string; id_flux: string } | null
+  description?: string | null
+  image?: string | null
+  date_publication?: string | null
+  lu?: boolean
 }
 
 export interface ArticleDetail {
@@ -218,13 +228,22 @@ export interface ArticleDetail {
   resume: string
   note: string | null
   favori: boolean
+  reaction?: ReactionArticle | null
 }
 
 export interface ArticleAnnote {
   id_article: string
   titre: string
+  lien?: string
   note: string | null
   favori: boolean
+  reaction?: ReactionArticle | null
+  flux_id?: string
+  flux?: { nom: string; id_flux: string } | null
+  description?: string | null
+  image?: string | null
+  date_publication?: string | null
+  lu?: boolean
 }
 
 export interface CorpusInterneResult {

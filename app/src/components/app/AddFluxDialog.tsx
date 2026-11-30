@@ -219,12 +219,17 @@ export function AddFluxDialog({
                   >
                     <ChevronRight className={cn("size-4 text-m-muted transition-transform", isOpen && "rotate-90")} />
                     {label}
-                    <span className="font-mono text-[11px] text-m-muted">{items.length}</span>
+                    <span className="text-[12px] text-m-muted">{items.length}</span>
                   </button>
                   {isOpen && (
                     <div className="flex flex-col gap-1 py-1 pl-6">
                       {items.map((s) => (
-                        <div key={s.id_flux} className="flex items-center gap-3 rounded-2xl bg-m-surface-2 py-1.5 pr-1.5 pl-3.5">
+                        <div key={s.id_flux} className="flex items-center gap-3 rounded-2xl bg-m-surface-2 py-1.5 pr-1.5 pl-2">
+                          {s.logo && (
+                            <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]">
+                              <img src={s.logo} alt="" className="size-[18px] object-contain" />
+                            </span>
+                          )}
                           <span className="min-w-0 flex-1 truncate text-[13px]" title={s.nom}>
                             {s.nom}
                           </span>

@@ -235,7 +235,7 @@ export function Tour({
         style={popStyle}
       >
         <div className="flex items-center justify-between gap-3">
-          <span className="font-mono text-[11px] tracking-wide text-m-muted tabular-nums">
+          <span className="text-[12px] tracking-wide text-m-muted tabular-nums">
             {String(index + 1).padStart(2, "0")} / {String(TOUR_STEPS.length).padStart(2, "0")}
           </span>
           <button
@@ -254,7 +254,7 @@ export function Tour({
         <p className="mt-1.5 text-sm leading-[1.5] text-m-soft">{step.body}</p>
 
         {interactive && step.actionLabel && (
-          <p className="mt-3 flex items-center gap-2 rounded-full bg-m-lime/35 px-3 py-2 text-[13px] font-medium">
+          <p className="mt-3 flex items-center gap-2 rounded-full bg-m-lime-soft px-3 py-2 text-[13px] font-medium">
             <MousePointerClick className="size-4 shrink-0" />
             À toi : {step.actionLabel}
           </p>

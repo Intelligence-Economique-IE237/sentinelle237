@@ -2,7 +2,17 @@ import Parser from "rss-parser";
 import { HttpException } from "../utils/HttpExceptions";
 import { DIRECT_RSS_MAPPING } from "../config/directRssMapping";
 
-const parser = new Parser();
+// Champs média lus en plus des champs standard : images des articles (media:content, media:thumbnail…)
+const parser = new Parser({
+  customFields: {
+    item: [
+      ["media:content", "mediaContent", { keepArray: true }],
+      ["media:thumbnail", "mediaThumbnail"],
+      ["content:encoded", "contentEncoded"],
+      ["image", "itemImage"],
+    ],
+  },
+});
 
 export type ParsedFeed = {
   title?: string;
@@ -16,7 +26,8 @@ export type ParsedFeed = {
     isoDate?: string;
     pubDate?: string;
     creator?: string;
-    enclosure?: { url?: string };
+    enclosure?: { url?: string; type?: string };
+    [key: string]: unknown;
   }[];
 };
 
@@ -98,7 +109,7 @@ export class FeedParserService {
         throw new Error("Le contenu ne ressemble pas à un flux RSS/Atom");
       }
 
-      return (await parser.parseString(xml)) as ParsedFeed;
+      return (await parser.parseString(xml)) as unknown as ParsedFeed;
     } catch (err) {
       if (err instanceof HttpException) throw err;
       throw new HttpException(422, this.explainFailure(err));

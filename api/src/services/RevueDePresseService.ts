@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { ARTICLE_COMPLETE } from "../utils/articleMedia";
 import fs from "fs/promises";
 import path from "path";
 import { db } from "../config/db";
@@ -33,7 +34,7 @@ export class RevueDePresseService {
         }
 
         const articles = await db.article.findMany({
-            where: { flux_id: { in: fluxIds } },
+            where: { flux_id: { in: fluxIds }, ...ARTICLE_COMPLETE },
             orderBy: { date_publication: "desc" },
             take: 50,
         });

@@ -1,5 +1,5 @@
 import { apiClient } from "./client"
-import type { ArticleDetail, ArticleFavori, PaginatedResponse, ArticleAnnote, Pagination } from "./types"
+import type { ReactionArticle, ArticleDetail, ArticleFavori, PaginatedResponse, ArticleAnnote, Pagination } from "./types"
 
 const DEFAULT_PAGINATION = (page?: number, limit?: number, count = 0): Pagination => ({
   total: count,
@@ -45,4 +45,24 @@ export async function getAnnotes(params?: {
 
 export async function updateArticleLu(id_article: string, lu: boolean): Promise<void> {
   await apiClient.patch(`/articles/${id_article}/lu`, { lu })
+}
+export async function updateArticleReaction(
+  id_article: string,
+  reaction: ReactionArticle | null,
+  source?: SignalSource
+): Promise<void> {
+  await apiClient.patch(`/articles/${id_article}/reaction`, { reaction, source })
+}
+
+export type SignalSource = "fil" | "defilement" | "lecture"
+export interface ArticleSignal {
+  article_id: string
+  type: "ouverture" | "lecture" | "passe" | "partage"
+  duree_ms?: number
+  source?: SignalSource
+}
+
+export async function sendArticleSignals(signaux: ArticleSignal[]): Promise<void> {
+  if (signaux.length === 0) return
+  await apiClient.post("/articles/signaux", { signaux })
 }
