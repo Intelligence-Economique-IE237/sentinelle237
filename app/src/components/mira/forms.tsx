@@ -48,9 +48,9 @@ export function MOtpInput({
           key={i}
           aria-hidden
           className={cn(
-            "flex h-14 flex-1 items-center justify-center rounded-2xl bg-m-surface-2 font-mono text-[22px] text-m-ink transition-shadow",
+            "flex h-14 flex-1 items-center justify-center rounded-[12px] border border-m-line bg-m-surface text-[22px] font-semibold text-m-ink tabular-nums transition-shadow",
             i === length / 2 && "ml-2",
-            focused && i === active && "ring-2 ring-m-lime"
+            focused && i === active && "ring-2 ring-m-ink/40"
           )}
         >
           {value[i] ?? ""}

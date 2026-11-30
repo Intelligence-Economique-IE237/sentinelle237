@@ -6,8 +6,8 @@ import { MCard, MCardHeader, MEmpty, MSkeleton } from "@/components/mira/mira"
 import { cn } from "@/lib/utils"
 
 // Constantes de module : des tableaux recréés à chaque rendu relanceraient le globe.
-const MARKER_COLOR: [number, number, number] = [0.25, 0.48, 0.12] // #3F7A1E
-const GLOW_COLOR: [number, number, number] = [0.94, 0.97, 0.78] // #F1F7C8
+const MARKER_COLOR: [number, number, number] = [0.91, 0.275, 0.486] // #E8467C
+const GLOW_COLOR: [number, number, number] = [0.24, 0.48, 0.98] // #3D7BFA
 
 interface UsersGlobeCardProps {
   users: AdminUser[]
@@ -86,7 +86,7 @@ export function UsersGlobeCard({ users, loading, className }: UsersGlobeCardProp
             ? "Chargement…"
             : `${countryStats.length} pays représenté${countryStats.length !== 1 ? "s" : ""}`}
         </span>
-        <span className="flex h-8 shrink-0 items-center rounded-full bg-m-ink px-3 font-mono text-[11px] text-m-lime tabular-nums">
+        <span className="flex h-8 shrink-0 items-center rounded-full bg-m-shiraz px-3 text-[12px] text-white tabular-nums">
           {loading ? "…" : users.length} comptes
         </span>
       </div>

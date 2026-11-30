@@ -7,7 +7,7 @@ import { Popover } from "@base-ui/react/popover"
 import { cn } from "@/lib/utils"
 
 const POPUP =
-  "z-50 rounded-2xl bg-m-surface p-1.5 text-sm text-m-ink shadow-[0_1px_2px_rgba(15,17,15,.08),0_12px_32px_rgba(15,17,15,.16)] outline-none origin-(--transform-origin) transition-[opacity,transform] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
+  "z-50 rounded-2xl border border-m-line bg-m-surface p-1.5 text-sm text-m-ink shadow-[var(--m-float-shadow)] outline-none origin-(--transform-origin) transition-[opacity,transform] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
 
 export function MMenu(props: Menu.Root.Props) {
   return <Menu.Root {...props} />

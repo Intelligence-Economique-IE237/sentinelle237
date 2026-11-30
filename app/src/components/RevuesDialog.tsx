@@ -204,10 +204,10 @@ export function RevuesDialog({ open, onOpenChange, dossiers, feeds }: RevuesDial
                       <span
                         className={cn(
                           "flex size-[18px] shrink-0 items-center justify-center rounded-full",
-                          checked ? "bg-m-ink" : "border-[1.5px] border-m-ring"
+                          checked ? "bg-m-shiraz" : "border-[1.5px] border-m-ring"
                         )}
                       >
-                        {checked && <Check className="size-3 text-m-lime" strokeWidth={3} />}
+                        {checked && <Check className="size-3 text-white" strokeWidth={3} />}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{f.nom}</span>
                     </button>
@@ -222,7 +222,7 @@ export function RevuesDialog({ open, onOpenChange, dossiers, feeds }: RevuesDial
 
           {sessionRevues.length > 0 && (
             <div className="flex flex-col gap-2 border-t border-m-surface-4 pt-4">
-              <p className="font-mono text-[11px] text-m-muted uppercase">Générées pendant cette session</p>
+              <p className="text-[12px] font-semibold text-m-soft">Générées pendant cette session</p>
               {sessionRevues.map((r) => (
                 <div key={r.id_revue} className="flex items-center gap-3 rounded-2xl bg-m-surface-2 py-1.5 pr-1.5 pl-4">
                   <FileText className="size-4 shrink-0 text-m-muted" />
@@ -240,7 +240,7 @@ export function RevuesDialog({ open, onOpenChange, dossiers, feeds }: RevuesDial
           <label
             htmlFor="template-upload"
             className={cn(
-              "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[22px] border border-dashed border-m-ring p-6 text-sm text-m-soft transition-colors hover:bg-m-surface-2",
+              "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[16px] border border-dashed border-m-ring p-6 text-sm text-m-soft transition-colors hover:bg-m-surface-2",
               uploading && "pointer-events-none"
             )}
           >
@@ -251,7 +251,7 @@ export function RevuesDialog({ open, onOpenChange, dossiers, feeds }: RevuesDial
                   {uploadProgress < 100 ? `Import en cours… ${uploadProgress} %` : "Traitement du fichier…"}
                 </span>
                 <span className="h-1.5 w-full max-w-52 overflow-hidden rounded-full bg-m-track">
-                  <span className="block h-full rounded-full bg-m-ink transition-[width]" style={{ width: `${uploadProgress}%` }} />
+                  <span className="block h-full rounded-full bg-m-shiraz transition-[width]" style={{ width: `${uploadProgress}%` }} />
                 </span>
               </>
             ) : (

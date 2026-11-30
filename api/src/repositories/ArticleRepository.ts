@@ -1,6 +1,7 @@
 import { db } from "../config/db";
 import { Prisma, type Article, type CategorieArticle } from "@prisma/client";
 import { SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "../utils/keywordSearch";
+import { ARTICLE_COMPLETE, ARTICLE_COMPLETE_SQL } from "../utils/articleMedia";
 
 // Titre + description en minuscules et sans accents, pour une recherche
 // insensible aux accents sans dépendre de l'extension PostgreSQL unaccent.
@@ -19,12 +20,12 @@ export default class ArticleRepository {
   async getByFluxId(flux_id: string, params?: { skip?: number; take?: number }) {
     const [articles, total] = await Promise.all([
       this.db.article.findMany({
-        where: { flux_id },
+        where: { flux_id, ...ARTICLE_COMPLETE },
         orderBy: { date_publication: { sort: "desc", nulls: "last" } },
         skip: params?.skip,
         take: params?.take,
       }),
-      this.db.article.count({ where: { flux_id } }),
+      this.db.article.count({ where: { flux_id, ...ARTICLE_COMPLETE } }),
     ]);
     return { articles, total };
   }
@@ -34,6 +35,7 @@ export default class ArticleRepository {
     return await this.db.article.findMany({
       where: {
         flux_id: { in: flux_ids },
+        ...ARTICLE_COMPLETE,
         OR: [
           { titre: { contains: keyword, mode: "insensitive" } },
           { description: { contains: keyword, mode: "insensitive" } },
@@ -61,6 +63,7 @@ export default class ArticleRepository {
     return await this.db.$queryRaw<Article[]>`
       SELECT * FROM articles
       WHERE flux_id IN (${Prisma.join(flux_ids)})
+        AND ${ARTICLE_COMPLETE_SQL}
         AND (${Prisma.join(groupConditions, " OR ")})
       ORDER BY date_publication DESC NULLS LAST
       LIMIT ${take}
@@ -73,6 +76,7 @@ export default class ArticleRepository {
     return await this.db.article.findMany({
       where: {
         flux_id: { in: flux_ids },
+        ...ARTICLE_COMPLETE,
         OR: keywords.flatMap((kw) => [
           { titre: { contains: kw, mode: "insensitive" as const } },
           { description: { contains: kw, mode: "insensitive" as const } },
@@ -98,6 +102,7 @@ export default class ArticleRepository {
   async getNonLus(flux_ids: string[], user_id: string, params: { skip: number; take: number }) {
     const where = {
       flux_id: { in: flux_ids },
+      ...ARTICLE_COMPLETE,
       interactions: { none: { user_id, lu: true } },
     };
     const [articles, total] = await Promise.all([

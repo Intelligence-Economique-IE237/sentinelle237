@@ -96,11 +96,11 @@ export function PushSettingsCard({ className }: { className?: string }) {
       />
 
       {support !== "ok" ? (
-        <p className="mt-6 rounded-[22px] bg-m-sand px-5 py-3 text-sm text-m-strong">{NOTICES[support]}</p>
+        <p className="mt-6 rounded-[16px] bg-m-sand px-5 py-3 text-sm text-m-strong">{NOTICES[support]}</p>
       ) : loading ? (
         <div className="mt-6 flex flex-col gap-2">
-          <MSkeleton className="h-14 rounded-[22px]" />
-          <MSkeleton className="h-14 rounded-[22px]" />
+          <MSkeleton className="h-14 rounded-[16px]" />
+          <MSkeleton className="h-14 rounded-[16px]" />
         </div>
       ) : (
         <div className="mt-6 flex flex-1 flex-col gap-2">
@@ -166,7 +166,7 @@ function Row({
   onChange: (checked: boolean) => void
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-[22px] bg-m-surface-2 px-4 py-3">
+    <div className="flex items-center gap-3 rounded-[16px] bg-m-surface-2 px-4 py-3">
       {icon}
       <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
         <span className="block text-sm font-medium">{title}</span>

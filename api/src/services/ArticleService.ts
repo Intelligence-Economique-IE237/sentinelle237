@@ -2,7 +2,7 @@ import ArticleRepository from "../repositories/ArticleRepository";
 import ArticleInteractionRepository from "../repositories/ArticleInteractionRepository";
 import UserFluxRepository from "../repositories/UserFluxRepository";
 import { HttpException } from "../utils/HttpExceptions";
-import { type AnnotationInput, type FavoriInput, type LuInput, type ListFavorisQuery } from "../validations/ArticleValidations";
+import { type AnnotationInput, type FavoriInput, type LuInput, type ListFavorisQuery, type ReactionInput, type SignauxInput } from "../validations/ArticleValidations";
 
 const articleRepository = new ArticleRepository();
 const articleInteractionRepository = new ArticleInteractionRepository();
@@ -38,7 +38,41 @@ export default class ArticleService {
             note: interaction?.note ?? null,
             favori: interaction?.favori ?? false,
             lu: interaction?.lu ?? false,
+            reaction: interaction?.reaction ?? null,
         };
+    }
+
+    /** Pose ou retire la réaction du lecteur, et la journalise pour la recommandation. */
+    async setReaction(userId: string, id_article: string, input: ReactionInput) {
+        await this.assertUserCanAccessArticle(userId, id_article);
+        const interaction = await this.articleInteractionRepository.upsertReaction(userId, id_article, input.reaction);
+        await this.articleInteractionRepository.createSignals([
+            {
+                user_id: userId,
+                article_id: id_article,
+                type: "reaction",
+                valeur: input.reaction ?? "retiree",
+                source: input.source ?? null,
+            },
+        ]);
+        return interaction;
+    }
+
+    /** Enregistre un lot de signaux implicites ; ignore les articles hors des flux suivis. */
+    async addSignaux(userId: string, input: SignauxInput) {
+        const ids = [...new Set(input.signaux.map((s) => s.article_id))];
+        const allowed = new Set(await this.articleInteractionRepository.filterAccessibleArticleIds(userId, ids));
+        const rows = input.signaux
+            .filter((s) => allowed.has(s.article_id))
+            .map((s) => ({
+                user_id: userId,
+                article_id: s.article_id,
+                type: s.type,
+                duree_ms: s.duree_ms ?? null,
+                source: s.source ?? null,
+            }));
+        const { count } = await this.articleInteractionRepository.createSignals(rows);
+        return { enregistres: count };
     }
 
     async setAnnotation(userId: string, id_article: string, input: AnnotationInput) {
@@ -59,7 +93,7 @@ export default class ArticleService {
         });
 
         return {
-            articles: interactions.map((i) => ({ ...i.article, note: i.note, favori: i.favori, lu: i.lu })), // ← lu ajouté
+            articles: interactions.map((i) => ({ ...i.article, note: i.note, favori: i.favori, lu: i.lu, reaction: i.reaction })),
             pagination: {
                 total,
                 page: query.page,
@@ -77,7 +111,7 @@ export default class ArticleService {
         });
 
         return {
-            articles: interactions.map((i) => ({ ...i.article, note: i.note, favori: i.favori, lu: i.lu })), // ← lu ajouté
+            articles: interactions.map((i) => ({ ...i.article, note: i.note, favori: i.favori, lu: i.lu, reaction: i.reaction })),
             pagination: {
                 total,
                 page: query.page,

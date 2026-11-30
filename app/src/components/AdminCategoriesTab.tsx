@@ -20,7 +20,7 @@ import {
   MTile,
 } from "@/components/mira/mira"
 
-const EMPTY_FORM: CategorieFluxPayload = { code: "", libelle: "", couleur: "#8fd94e", description: "" }
+const EMPTY_FORM: CategorieFluxPayload = { code: "", libelle: "", couleur: "#3d7bfa", description: "" }
 
 export function AdminCategoriesTab() {
   const { data, loading, refresh } = useCachedFetch<CategorieFlux[]>(
@@ -110,7 +110,7 @@ export function AdminCategoriesTab() {
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {loading &&
             categories.length === 0 &&
-            Array.from({ length: 4 }, (_, i) => <MSkeleton key={i} className="h-[148px] rounded-[22px]" />)}
+            Array.from({ length: 4 }, (_, i) => <MSkeleton key={i} className="h-[148px] rounded-[16px]" />)}
 
           {categories.map((cat) => (
             <MTile key={cat.id_categorie} className="group min-h-[148px]">
@@ -120,13 +120,13 @@ export function AdminCategoriesTab() {
                     className="size-3 shrink-0 rounded-full ring-2 ring-m-surface"
                     style={{ backgroundColor: cat.couleur }}
                   />
-                  <span className="truncate font-mono text-[11px] text-m-soft">{cat.code}</span>
+                  <span className="truncate text-[12px] text-m-soft">{cat.code}</span>
                 </span>
                 <MPill tone="white" className="font-mono font-normal uppercase">
                   {cat.couleur}
                 </MPill>
               </div>
-              <p className="mt-4 text-[20px] leading-tight font-normal tracking-[-0.03em]">{cat.libelle}</p>
+              <p className="mt-4 text-[20px] leading-tight font-semibold tracking-[-0.02em]">{cat.libelle}</p>
               {cat.description && <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-m-soft">{cat.description}</p>}
               <div className="mt-auto flex justify-end gap-1 pt-4">
                 <MButton

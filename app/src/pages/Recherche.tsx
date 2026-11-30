@@ -141,7 +141,7 @@ export default function Recherche() {
           result && !loading
             ? [
                 { value: result.corpus_interne.length, label: "Dans tes flux", dot: "bg-m-green" },
-                { value: webCount, label: "Sur le web", dot: "bg-m-ink" },
+                { value: webCount, label: "Sur le web", dot: "bg-m-shiraz" },
               ]
             : undefined
         }
@@ -158,7 +158,7 @@ export default function Recherche() {
               value={draft.q}
               onChange={(e) => setDraft((d) => ({ ...d, q: e.target.value }))}
               placeholder="Un mot-clé, une entreprise, un sujet…"
-              className="h-16 w-full rounded-full bg-m-surface-2 pr-5 pl-14 text-[18px] tracking-[-0.02em] text-m-ink outline-none placeholder:text-m-muted focus-visible:ring-2 focus-visible:ring-m-lime"
+              className="h-16 w-full rounded-full border border-m-line bg-m-surface pr-5 pl-14 text-[18px] tracking-[-0.02em] text-m-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)] outline-none placeholder:text-m-muted focus-visible:border-m-ink/30 focus-visible:ring-3 focus-visible:ring-m-ink/8"
             />
           </div>
           <div className="flex flex-col gap-2 md:flex-row md:items-center">
@@ -205,7 +205,7 @@ export default function Recherche() {
 
         {recent.length > 0 && (
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-1.5 font-mono text-[11px] text-m-muted uppercase">
+            <span className="flex items-center gap-1.5 text-[12px] font-semibold text-m-soft">
               <History className="size-3.5" /> Récentes
             </span>
             {recent.map((item) => (
@@ -232,13 +232,13 @@ export default function Recherche() {
       </MCard>
 
       {!showResults && (
-        <p className="flex items-center justify-center gap-2 py-6 text-center font-mono text-[11px] text-m-muted">
+        <p className="flex items-center justify-center gap-2 py-6 text-center text-[12px] text-m-muted">
           Ta requête est traduite puis cherchée dans tes flux suivis et sur le web. Rien n’est enregistré en base.
         </p>
       )}
 
       {showResults && error && (
-        <div role="alert" className="rounded-[22px] bg-m-peach px-5 py-4 text-sm text-m-orange-text">
+        <div role="alert" className="rounded-[16px] bg-m-peach px-5 py-4 text-sm text-m-orange-text">
           {error}
         </div>
       )}
@@ -260,13 +260,13 @@ export default function Recherche() {
           )}
 
           {result?.traductionIndisponible && !loading && (
-            <div className="rounded-[22px] bg-m-sand px-5 py-3 text-sm text-m-strong">
+            <div className="rounded-[16px] bg-m-sand px-5 py-3 text-sm text-m-strong">
               Traduction indisponible pour l’instant : la recherche a été faite uniquement en {LANGUE_LABELS[from].toLowerCase()}.
             </div>
           )}
 
           {result?.webIndisponible && !loading && (
-            <div className="rounded-[22px] bg-m-sand px-5 py-3 text-sm text-m-strong">
+            <div className="rounded-[16px] bg-m-sand px-5 py-3 text-sm text-m-strong">
               {result.webRaison === "quota"
                 ? "Quota quotidien de recherches web atteint : seuls tes flux suivis sont affichés. Réessaie demain."
                 : "Recherche web externe indisponible pour l’instant : seuls tes flux suivis sont affichés."}
@@ -304,7 +304,7 @@ export default function Recherche() {
                       <span className="min-w-0 flex-1">
                         <span className="line-clamp-2 text-[14px] leading-snug font-medium">{item.titre}</span>
                         {feedNames[item.flux_id] && (
-                          <span className="mt-0.5 block truncate font-mono text-[11px] text-m-soft">{feedNames[item.flux_id]}</span>
+                          <span className="mt-0.5 block truncate text-[12px] text-m-soft">{feedNames[item.flux_id]}</span>
                         )}
                       </span>
                       <ArrowUpRight className="size-4 shrink-0 text-m-muted transition-colors group-hover:text-m-ink" />
@@ -352,7 +352,7 @@ export default function Recherche() {
                             style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
                           >
                             <a href={r.lien} target="_blank" rel="noopener noreferrer" className="group -mx-3 block rounded-2xl px-3 py-4 hover:bg-m-surface-2">
-                              <span className="flex items-center gap-2 font-mono text-[11px] text-m-soft">
+                              <span className="flex items-center gap-2 text-[12px] text-m-soft">
                                 {domainOf(r.lien)}
                                 {r.date_publication && (
                                   <>

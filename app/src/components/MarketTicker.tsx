@@ -18,7 +18,7 @@ function Variation({ variation }: { variation: number | null }) {
     )
   const up = variation > 0
   return (
-    <span className={cn("flex items-center gap-1", up ? "text-m-lime" : "text-m-orange")}>
+    <span className={cn("flex items-center gap-1", up ? "text-white" : "text-m-orange")}>
       {up ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />}
       {Math.abs(variation).toFixed(2)} %
     </span>
@@ -31,7 +31,7 @@ function Variation({ variation }: { variation: number | null }) {
 export function MarketTicker({ items }: { items: TickerItem[] }) {
   if (items.length === 0) return null
   return (
-    <div className="group relative overflow-hidden rounded-full bg-m-ink py-3">
+    <div className="group relative overflow-hidden rounded-full bg-m-shiraz py-3">
       <div
         className={cn(
           "flex w-max gap-10 pl-6 motion-safe:animate-[ticker-scroll_45s_linear_infinite]",
@@ -46,8 +46,6 @@ export function MarketTicker({ items }: { items: TickerItem[] }) {
           </div>
         ))}
       </div>
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-14 bg-gradient-to-r from-m-ink to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-14 bg-gradient-to-l from-m-ink to-transparent" />
     </div>
   )
 }

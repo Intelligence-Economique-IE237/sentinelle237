@@ -16,6 +16,27 @@ export const listFavorisQuerySchema = z.object({
 });
 export type ListFavorisQuery = z.infer<typeof listFavorisQuerySchema>;
 
+export const reactionSchema = z.object({
+    reaction: z.enum(["aime", "pertinent", "pas_interesse"]).nullable(),
+    source: z.enum(["fil", "defilement", "lecture"]).optional(),
+});
+export type ReactionInput = z.infer<typeof reactionSchema>;
+
+export const signauxSchema = z.object({
+    signaux: z
+        .array(
+            z.object({
+                article_id: z.string().min(1).max(64),
+                type: z.enum(["ouverture", "lecture", "passe", "partage"]),
+                duree_ms: z.number().int().min(0).max(6 * 60 * 60 * 1000).optional(),
+                source: z.enum(["fil", "defilement", "lecture"]).optional(),
+            })
+        )
+        .min(1)
+        .max(50),
+});
+export type SignauxInput = z.infer<typeof signauxSchema>;
+
 export const luSchema = z.object({
     lu: z.boolean(),
 });

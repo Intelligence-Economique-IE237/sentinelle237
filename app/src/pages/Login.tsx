@@ -93,7 +93,7 @@ export default function Login() {
 
   if (tempToken !== null) {
     return (
-      <AuthShell title="Vérification." subtitle="Encore une étape.">
+      <AuthShell title="Vérification" subtitle="Encore une étape avant ta veille">
         <form onSubmit={handleTotpSubmit} noValidate className="flex flex-col gap-5">
           <p className="text-sm text-m-soft">
             {recoveryMode ? "Entre l’un de tes codes de récupération." : "Entre le code généré par ton application d’authentification."}
@@ -112,7 +112,7 @@ export default function Login() {
           ) : (
             <MOtpInput id="otp-verification" value={totpCode} onChange={setTotpCode} autoFocus />
           )}
-          <MButton type="submit" className="w-full" disabled={loading || !codeReady}>
+          <MButton type="submit" className="w-full rounded-[12px]" disabled={loading || !codeReady}>
             {loading ? "Vérification…" : "Valider"}
           </MButton>
           <div className="flex flex-col items-center gap-2 text-[13px] text-m-soft">
@@ -144,11 +144,11 @@ export default function Login() {
   }
 
   return (
-    <AuthShell title="Bon retour." subtitle="Connecte-toi à ta veille.">
+    <AuthShell title="Bon retour" subtitle="Connecte-toi pour retrouver ta veille">
       {verificationMessage && (
         <p
           className={cn(
-            "mb-5 rounded-2xl px-4 py-3 text-sm",
+            "mb-5 rounded-[12px] px-4 py-3 text-sm",
             verificationMessage.type === "success" ? "bg-m-lime-soft text-m-green-text" : "bg-m-peach text-m-orange-text"
           )}
         >
@@ -178,12 +178,12 @@ export default function Login() {
           />
           <MFieldError>{errors.password}</MFieldError>
         </MField>
-        <MButton type="submit" disabled={loading} className="mt-2 w-full">
+        <MButton type="submit" disabled={loading} className="mt-2 w-full rounded-[12px]">
           {loading ? "Connexion…" : "Se connecter"}
         </MButton>
-        <p className="text-center text-[13px] text-m-soft">
-          Pas de compte ?{" "}
-          <Link to="/signup" className="font-medium text-m-ink underline underline-offset-4">
+        <p className="mt-6 text-center text-[13px] text-m-soft">
+          Pas encore de compte ?{" "}
+          <Link to="/signup" className="font-semibold text-m-ink hover:opacity-70">
             Créer un compte
           </Link>
         </p>

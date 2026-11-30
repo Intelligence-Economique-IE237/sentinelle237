@@ -46,9 +46,11 @@ export const updateFluxByAdminSchema = z
   .object({
     zone: z.nativeEnum(Zone).optional(),
     categorie_id: z.string().min(1).nullable().optional(),
+    // URL du logo (http/https)
+    logo: z.string().url().max(1000).regex(/^https?:\/\//i, "Lien http(s) attendu").optional(),
   })
-  .refine((d) => d.zone !== undefined || d.categorie_id !== undefined, {
-    message: "Indique au moins une zone ou une catégorie",
+  .refine((d) => d.zone !== undefined || d.categorie_id !== undefined || d.logo !== undefined, {
+    message: "Indique au moins une zone, une catégorie ou un logo",
   });
 export type UpdateFluxByAdminInput = z.infer<typeof updateFluxByAdminSchema>;
 

@@ -37,7 +37,7 @@ const STATUS_OPTIONS: { value: "all" | "true" | "false"; label: string }[] = [
   { value: "false", label: "Inactif" },
 ]
 
-const TH = "px-3 pb-3 text-left font-mono text-[10px] font-normal tracking-wide text-m-muted uppercase"
+const TH = "px-3 pb-3 text-left text-[12px] font-semibold text-m-soft"
 const TD = "px-3 py-3 align-middle"
 
 export function AdminUsersTab() {
@@ -131,7 +131,7 @@ export function AdminUsersTab() {
       <MHero
         title="Utilisateurs."
         subtitle="Rôles, statuts et offres."
-        stats={[{ value: loading && !result ? "…" : total, label: "Résultats", dot: "bg-m-ink" }]}
+        stats={[{ value: loading && !result ? "…" : total, label: "Résultats", dot: "bg-m-shiraz" }]}
       />
 
       <MCard>

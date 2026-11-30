@@ -1,3 +1,4 @@
+import { FLUX_WITH_LOGO, enrichMissing, findSiteLogo, pickDescription, pickImage } from "../utils/articleMedia";
 import { FluxType, type Prisma } from "@prisma/client";
 import FluxRepository from "../repositories/FluxRepository";
 import ArticleRepository from "../repositories/ArticleRepository";
@@ -163,15 +164,33 @@ export default class FluxService {
     };
   }
 
+  /**
+   * Enregistre les nouveaux articles d'un flux. Règle éditoriale : un article n'est gardé
+   * que s'il a une image ET une description ; on tente d'abord de les récupérer depuis
+   * la page de l'article. Ceux qui restent incomplets ne sont pas enregistrés (ils seront
+   * retentés à la collecte suivante).
+   */
   private async saveArticles(flux_id: string, items: ParsedFeed["items"]): Promise<number> {
-    const data: Prisma.ArticleCreateManyInput[] = items
-        .filter((item) => !!item.link)
-        .map((item) => ({
+    const withLink = items.filter((item) => !!item.link);
+    if (withLink.length === 0) return 0;
+
+    const known = new Set(
+        (await this.articleRepository.getByLiens(flux_id, withLink.map((i) => i.link as string))).map((a) => a.lien)
+    );
+    const prepared = await enrichMissing(
+        withLink
+            .filter((item) => !known.has(item.link as string))
+            .map((item) => ({ item, image: pickImage(item), description: pickDescription(item) }))
+    );
+
+    const data: Prisma.ArticleCreateManyInput[] = prepared
+        .filter((p) => p.image && p.description)
+        .map(({ item, image, description }) => ({
           flux_id,
           titre: extractText(item.title as unknown) ?? "Sans titre",
           lien: item.link as string,
-          description: extractText(item.contentSnippet as unknown) ?? extractText(item.content as unknown) ?? null,
-          image: item.enclosure?.url ?? null,
+          description,
+          image,
           auteur: extractText(item.creator as unknown) ?? null,
           date_publication: safeDate(item.isoDate) ?? safeDate(item.pubDate),
         }));
@@ -254,11 +273,17 @@ export default class FluxService {
       return { flux: existing, articles, total, alreadyExisted: true };
     }
 
+    // Règle éditoriale : pas de flux sans logo
+    const logo = await this.resolveLogo(crawlData.logo, [crawlData.url_site, this.normalizeUrl(input.identifiant), crawlData.lien_rss]);
+    if (!logo) {
+      throw new HttpException(422, "Aucun logo n'a été trouvé pour cette source : Sentinelle n'ajoute que des sources avec un logo.");
+    }
+
     const flux = await this.fluxRepository.create({
       nom: input.nom || crawlData.nom || input.identifiant,
       url_site: crawlData.url_site ?? null,
       lien_rss: crawlData.lien_rss,
-      logo: crawlData.logo ?? null,
+      logo,
       type: crawlData.type ?? input.type,
       categorie: categorieId ? { connect: { id_categorie: categorieId } } : undefined,
       last_crawled_at: new Date(),
@@ -274,7 +299,8 @@ export default class FluxService {
 
   async getMyFlux(userId: string, query: ListMyFluxQuery) {
     const skip = (query.page - 1) * query.limit;
-    const fluxWhere: Prisma.FluxWhereInput = {};
+    // Les flux sans logo ne sont pas affichés
+    const fluxWhere: Prisma.FluxWhereInput = { ...FLUX_WITH_LOGO };
     if (query.zone) fluxWhere.zone = query.zone;
     if (query.type) fluxWhere.type = query.type;
     if (query.categorie) {
@@ -330,6 +356,7 @@ export default class FluxService {
         lu: interaction?.lu ?? false,
         favori: interaction?.favori ?? false,
         note: interaction?.note ?? null,
+        reaction: interaction?.reaction ?? null,
       };
     });
 
@@ -342,6 +369,23 @@ export default class FluxService {
         totalPages: Math.max(Math.ceil(total / query.limit), 1),
       },
     };
+  }
+
+  /** Logo fourni par le flux s'il est valide, sinon logo trouvé sur le site. */
+  private async resolveLogo(feedLogo: string | null | undefined, sites: (string | null | undefined)[]) {
+    if (feedLogo && /^https?:\/\//i.test(feedLogo)) return feedLogo;
+    return await findSiteLogo(sites);
+  }
+
+  /** Complète le logo d'un flux existant qui n'en a pas (sans bloquer la collecte). */
+  private async backfillLogo(flux: { id_flux: string; logo: string | null; url_site: string | null; lien_rss: string }) {
+    if (flux.logo) return;
+    try {
+      const logo = await findSiteLogo([flux.url_site, flux.lien_rss.startsWith("telegram://") ? `https://t.me/${flux.lien_rss.slice(11)}` : flux.lien_rss]);
+      if (logo) await this.fluxRepository.update(flux.id_flux, { logo });
+    } catch {
+      // non bloquant
+    }
   }
 
   async refresh(userId: string, id_flux: string) {
@@ -357,6 +401,7 @@ export default class FluxService {
       );
     }
 
+    await this.backfillLogo(flux);
     const items = await this.crawlExistingFlux(flux);
     await this.saveArticles(flux.id_flux, items);
     await this.fluxRepository.update(flux.id_flux, { last_crawled_at: new Date() });
@@ -380,6 +425,7 @@ export default class FluxService {
 
     for (const flux of dueFlux) {
       try {
+        await this.backfillLogo(flux);
         const items = await this.crawlExistingFlux(flux);
         const nouveaux = await this.saveArticles(flux.id_flux, items);
         // Première collecte d'un flux : tout l'historique arrive d'un coup, on ne notifie pas
@@ -410,7 +456,7 @@ export default class FluxService {
 
   async getSuggestions(userId: string, query: ListSuggestionsQuery) {
     const skip = (query.page - 1) * query.limit;
-    const where: Prisma.FluxWhereInput = {};
+    const where: Prisma.FluxWhereInput = { ...FLUX_WITH_LOGO };
     if (query.zone) where.zone = query.zone;
     if (query.categorie) {
       const categorieId = await this.resolveCategorieId(query.categorie);
@@ -436,7 +482,7 @@ export default class FluxService {
 
   async quickSubscribe(userId: string, id_flux: string) {
     const flux = await this.fluxRepository.getById(id_flux);
-    if (!flux) throw new HttpException(404, "Flux introuvable");
+    if (!flux || !flux.logo) throw new HttpException(404, "Flux introuvable");
 
     const alreadySubscribed = await this.userFluxRepository.exists(userId, id_flux);
     if (alreadySubscribed) throw new HttpException(409, "Vous suivez déjà ce flux");
@@ -473,6 +519,7 @@ export default class FluxService {
 
     const update: Prisma.FluxUpdateInput = {};
     if (data.zone !== undefined) update.zone = data.zone;
+    if (data.logo !== undefined) update.logo = data.logo;
     if (data.categorie_id === null) {
       update.categorie = { disconnect: true };
     } else if (data.categorie_id !== undefined) {

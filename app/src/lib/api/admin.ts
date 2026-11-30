@@ -45,7 +45,7 @@ export async function getAllFluxAdmin(params: AdminFluxListParams = {}): Promise
 
 export async function updateFluxAdmin(
   id: string,
-  payload: { zone?: FluxZone; categorie_id?: string | null }
+  payload: { zone?: FluxZone; categorie_id?: string | null; logo?: string }
 ): Promise<AdminFluxItem> {
   const { data } = await apiClient.patch<{ flux: AdminFluxItem }>(`/flux/admin/${id}`, payload)
   return data.flux
@@ -83,4 +83,21 @@ export async function submitMlFeedback(payload: MlFeedbackPayload): Promise<void
 
 export async function retrainMl(): Promise<void> {
   await apiClient.post("/ml/retrain")
+}
+export interface AdminStats {
+  articlesParJour: { date: string; total: number }[]
+  reactionsParJour: { date: string; total: number }[]
+  articles24h: number
+  articlesVeille: number
+  users: { total: number; nouveaux30j: number; nouveauxPrec30j: number }
+  flux: { total: number; aJour: number; enRetard: number; enPanne: number }
+  reactions7j: { aime: number; pertinent: number; pas_interesse: number }
+  signaux7j: number
+  fluxEnErreur: { id_flux: string; nom: string; type: string; last_crawled_at: string | null; lien_rss: string }[]
+  fluxParType: { type: string; total: number }[]
+}
+
+export async function getAdminStats(): Promise<AdminStats> {
+  const { data } = await apiClient.get<AdminStats>("/admin/stats")
+  return data
 }

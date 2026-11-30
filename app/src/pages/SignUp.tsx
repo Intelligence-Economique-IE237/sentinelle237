@@ -63,9 +63,9 @@ export default function SignUp() {
   }
 
   return (
-    <AuthShell title="Bienvenue." subtitle="Crée ton compte de veille." wide>
+    <AuthShell title="Créer un compte" subtitle="Quelques infos et ta veille démarre">
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 [&>*:nth-child(-n+2)]:col-span-2">
           <MField label="Pseudo" htmlFor="pseudo">
             <MInput id="pseudo" autoComplete="username" value={values.pseudo} onChange={(e) => updateField("pseudo", e.target.value)} placeholder="johndoe" />
             <MFieldError>{errors.pseudo}</MFieldError>
@@ -89,7 +89,7 @@ export default function SignUp() {
               onChange={(v) => updateField("pays", v)}
               options={COUNTRY_OPTIONS}
               placeholder="Sélectionne ton pays"
-              className="w-full rounded-2xl"
+              className="w-full rounded-[12px]"
             />
             <MFieldError>{errors.pays}</MFieldError>
           </MField>
@@ -102,12 +102,12 @@ export default function SignUp() {
           <MPasswordInput id="password" autoComplete="new-password" value={values.password} onChange={(e) => updateField("password", e.target.value)} />
           <MFieldError>{errors.password}</MFieldError>
         </MField>
-        <MButton type="submit" className="mt-2 w-full" disabled={loading}>
+        <MButton type="submit" className="mt-2 w-full rounded-[12px]" disabled={loading}>
           {loading ? "Création en cours…" : "Créer mon compte"}
         </MButton>
-        <p className="text-center text-[13px] text-m-soft">
+        <p className="mt-6 text-center text-[13px] text-m-soft">
           Déjà un compte ?{" "}
-          <Link to="/login" className="font-medium text-m-ink underline underline-offset-4">
+          <Link to="/login" className="font-semibold text-m-ink hover:opacity-70">
             Se connecter
           </Link>
         </p>

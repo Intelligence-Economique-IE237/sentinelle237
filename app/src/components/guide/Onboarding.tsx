@@ -221,7 +221,7 @@ export function Onboarding({
                 key={s}
                 className={cn(
                   "h-1.5 rounded-full transition-all duration-300",
-                  i === stepIndex ? "w-7 bg-m-ink" : i < stepIndex ? "w-3 bg-m-green" : "w-3 bg-m-ink/15"
+                  i === stepIndex ? "w-7 bg-m-shiraz" : i < stepIndex ? "w-3 bg-m-green" : "w-3 bg-m-ink/15"
                 )}
               />
             ))}
@@ -247,7 +247,7 @@ export function Onboarding({
               </p>
               <div className="mt-6 grid gap-2.5 sm:grid-cols-3">
                 <Feature icon={Newspaper} title="Un seul fil" text="Tous tes sites et flux RSS au même endroit." tone="bg-m-sand" />
-                <Feature icon={Bell} title="Des alertes" text="Un mot-clé, et Sentinelle cherche pour toi." tone="bg-m-lime/60" />
+                <Feature icon={Bell} title="Des alertes" text="Un mot-clé, et Sentinelle cherche pour toi." tone="bg-m-lime-soft" />
                 <Feature icon={FolderSearch} title="Des enquêtes" text="Alertes et sources réunies par sujet." tone="bg-m-peach" />
               </div>
               <Footer>
@@ -350,8 +350,8 @@ export function Onboarding({
                           disabled={f.isSubscribed}
                           onClick={() => toggleSource(f.id_flux)}
                           className={cn(
-                            "flex w-full cursor-pointer items-center gap-3 rounded-[20px] px-3.5 py-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-lime disabled:cursor-default",
-                            checked ? "bg-m-ink text-white" : "bg-m-surface-2 hover:bg-m-surface-3"
+                            "flex w-full cursor-pointer items-center gap-3 rounded-[20px] px-3.5 py-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-shiraz disabled:cursor-default",
+                            checked ? "bg-m-shiraz text-white" : "bg-m-surface-2 hover:bg-m-surface-3"
                           )}
                         >
                           <FluxLogo flux={f} />
@@ -424,7 +424,7 @@ export function Onboarding({
                       onClick={() => setMotCle(s)}
                       className={cn(
                         "h-8 cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors",
-                        motCle === s ? "bg-m-ink text-white" : "bg-m-surface-3 text-m-strong hover:bg-m-surface-4"
+                        motCle === s ? "bg-m-shiraz text-white" : "bg-m-surface-3 text-m-strong hover:bg-m-surface-4"
                       )}
                     >
                       {s}
@@ -469,8 +469,8 @@ export function Onboarding({
               title="Reste informé."
               subtitle="Même application fermée."
             >
-              <div className="flex items-start gap-4 rounded-[22px] bg-m-surface-2 p-4">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-m-lime">
+              <div className="flex items-start gap-4 rounded-[16px] bg-m-surface-2 p-4">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-m-lime text-m-ink">
                   <BellRing className="size-5" />
                 </span>
                 <p className="text-sm leading-[1.55] text-m-soft">
@@ -508,8 +508,8 @@ export function Onboarding({
                   {pushActif ? "Notifications activées sur cet appareil" : "Notifications à activer dans « Mon compte »"}
                 </Recap>
               </ul>
-              <div className="mt-6 flex items-start gap-4 rounded-[22px] bg-m-ink p-5 text-white">
-                <Compass className="mt-0.5 size-5 shrink-0 text-m-lime" />
+              <div className="mt-6 flex items-start gap-4 rounded-[16px] bg-m-shiraz p-5 text-white">
+                <Compass className="mt-0.5 size-5 shrink-0 text-white" />
                 <div>
                   <p className="font-medium">Une visite guidée de 2 minutes ?</p>
                   <p className="mt-1 text-sm text-white/65">
@@ -548,16 +548,16 @@ function Section({
 }) {
   return (
     <section className="m-reveal">
-      <p className="font-mono text-[12px] tracking-wide text-m-soft uppercase">{kicker}</p>
+      <p className="text-[13px] font-semibold text-m-soft">{kicker}</p>
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="mt-3 text-[34px] leading-[1.02] font-light tracking-[-0.06em] outline-none sm:text-[46px]"
+        className="mt-3 text-[34px] leading-[1.02] font-semibold tracking-[-0.02em] outline-none sm:text-[46px]"
       >
         <span className="block">{title}</span>
         <span className="block text-m-muted">{subtitle}</span>
       </h1>
-      <div className="mt-7 rounded-[32px] bg-m-surface p-5 shadow-[0_10px_30px_rgba(15,17,15,.06)] sm:p-7">{children}</div>
+      <div className="mt-7 rounded-[28px] bg-m-surface p-5 sm:p-7">{children}</div>
     </section>
   )
 }
@@ -578,7 +578,7 @@ function Feature({
   tone: string
 }) {
   return (
-    <div className="rounded-[22px] bg-m-surface-2 p-4">
+    <div className="rounded-[16px] bg-m-surface-2 p-4">
       <span className={cn("flex size-10 items-center justify-center rounded-full", tone)}>
         <Icon className="size-4" />
       </span>
@@ -595,11 +595,11 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-lime",
-        selected ? "bg-m-ink text-white" : "bg-m-surface-2 text-m-strong hover:bg-m-surface-3"
+        "flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-shiraz",
+        selected ? "bg-m-shiraz text-white" : "bg-m-surface-2 text-m-strong hover:bg-m-surface-3"
       )}
     >
-      {selected && <Check className="size-3.5 text-m-lime" strokeWidth={3} />}
+      {selected && <Check className="size-3.5 text-white" strokeWidth={3} />}
       {children}
     </button>
   )
