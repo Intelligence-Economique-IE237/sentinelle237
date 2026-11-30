@@ -128,6 +128,19 @@ export default class FluxController {
     }
   }
 
+  /** Envoi d'un fichier de logo par un admin : stocké tel quel en base (data URL). */
+  async uploadLogo(req: Request, res: Response, next: NextFunction) {
+    try {
+      const file = (req as Request & { file?: { mimetype: string; buffer: Buffer } }).file;
+      if (!file) throw new HttpException(400, "Aucun fichier reçu");
+      const logo = `data:${file.mimetype};base64,${file.buffer.toString("base64")}`;
+      const flux = await this.fluxService.updateByAdmin(req.params.id as string, { logo });
+      res.status(200).json({ flux });
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async setEpingle(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       if (!req.user) throw new HttpException(401, "Unauthorized");

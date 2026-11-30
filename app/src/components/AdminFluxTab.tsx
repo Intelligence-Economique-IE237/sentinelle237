@@ -1,8 +1,9 @@
 import { useState } from "react"
+import type React from "react"
 import { ImageOff, Upload } from "lucide-react"
 import { toast } from "@/components/mira/toast-manager"
 import { useCachedFetch } from "@/hooks/useCachedFetch"
-import { getAllFluxAdmin, importOpml, updateFluxAdmin } from "@/lib/api/admin"
+import { getAllFluxAdmin, importOpml, updateFluxAdmin, uploadFluxLogo } from "@/lib/api/admin"
 import { getCategoriesFlux } from "@/lib/api/feeds"
 import { FLUX_ZONES, type AdminFluxItem, type CategorieFlux, type FluxZone } from "@/lib/api/types"
 import { ApiError } from "@/lib/api/client"
@@ -22,6 +23,7 @@ import {
   MSkeleton,
   MTextarea,
 } from "@/components/mira/mira"
+import { mButtonClasses } from "@/components/mira/mira-styles"
 import { cn } from "@/lib/utils"
 
 const PAGE_SIZE = 20
@@ -140,7 +142,7 @@ export function AdminFluxTab() {
                       </button>
                       <div className="min-w-0">
                         <p className="max-w-[32ch] truncate font-medium">{item.nom}</p>
-                        {!item.logo && <p className="text-[12px] text-m-orange-text">Sans logo · masqué aux lecteurs</p>}
+                        {!item.logo && <p className="text-[12px] text-m-orange-text">Sans logo</p>}
                         <p className="flex items-center gap-1.5 text-[12px] text-m-soft md:hidden">
                           <MDot className={freshnessDot(item.last_crawled_at)} />
                           {formatDate(item.last_crawled_at)}
@@ -379,24 +381,75 @@ function ImportOpmlDialog({
   )
 }
 
-/** Ajout ou remplacement du logo d'un flux (un flux sans logo n'est pas montré aux lecteurs). */
+/** Réduit une image matricielle à 256 px max (PNG) pour garder des logos légers. SVG et ICO restent tels quels. */
+async function prepareLogo(file: File): Promise<{ blob: Blob; name: string }> {
+  if (file.type === "image/svg+xml" || /icon/.test(file.type)) return { blob: file, name: file.name }
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error("Image illisible"))
+      el.src = url
+    })
+    const scale = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight))
+    if (scale === 1 && file.size < 200 * 1024) return { blob: file, name: file.name }
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+    canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Conversion impossible"))), "image/png")
+    )
+    return { blob, name: file.name.replace(/\.[^.]+$/, "") + ".png" }
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+const LOGO_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico"
+
+/** Ajout ou remplacement du logo d'un flux : fichier importé ou lien vers une image. */
 function LogoDialog({ flux, onClose, onSaved }: { flux: AdminFluxItem | null; onClose: () => void; onSaved: () => void }) {
   const [url, setUrl] = useState("")
+  const [file, setFile] = useState<{ blob: Blob; name: string; preview: string } | null>(null)
   const [broken, setBroken] = useState(false)
   const [saving, setSaving] = useState(false)
   const [lastId, setLastId] = useState<string | null>(null)
   if (flux && flux.id_flux !== lastId) {
     setLastId(flux.id_flux)
-    setUrl(flux.logo ?? "")
+    setUrl(flux.logo && /^https?:/i.test(flux.logo) ? flux.logo : "")
+    setFile(null)
     setBroken(false)
   }
-  const valid = /^https?:\/\/\S+$/i.test(url.trim())
+  const validUrl = /^https?:\/\/\S+$/i.test(url.trim())
+  const preview = file?.preview ?? (validUrl ? url.trim() : flux?.logo ?? null)
+  const canSave = !saving && !broken && (!!file || (validUrl && url.trim() !== flux?.logo))
+
+  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0]
+    e.target.value = ""
+    if (!picked) return
+    try {
+      const prepared = await prepareLogo(picked)
+      if (prepared.blob.size > 1024 * 1024) {
+        toast.add({ title: "Logo trop lourd", description: "1 Mo maximum", type: "error" })
+        return
+      }
+      if (file) URL.revokeObjectURL(file.preview)
+      setFile({ ...prepared, preview: URL.createObjectURL(prepared.blob) })
+      setBroken(false)
+    } catch {
+      toast.add({ title: "Erreur", description: "Cette image ne peut pas être lue", type: "error" })
+    }
+  }
 
   async function save() {
-    if (!flux || !valid) return
+    if (!flux || !canSave) return
     setSaving(true)
     try {
-      await updateFluxAdmin(flux.id_flux, { logo: url.trim() })
+      if (file) await uploadFluxLogo(flux.id_flux, file.blob, file.name)
+      else await updateFluxAdmin(flux.id_flux, { logo: url.trim() })
       toast.add({ title: "Logo enregistré", description: flux.nom, type: "success" })
       onSaved()
       onClose()
@@ -412,41 +465,55 @@ function LogoDialog({ flux, onClose, onSaved }: { flux: AdminFluxItem | null; on
       open={!!flux}
       onOpenChange={(open) => !open && onClose()}
       title={flux?.logo ? "Changer le logo" : "Ajouter un logo"}
-      description="Lien direct vers l’image du logo (PNG, SVG, ICO…). Un flux sans logo n’est pas montré aux lecteurs."
+      description={flux?.nom}
       footer={
         <>
           <MButton variant="white" onClick={onClose}>
             Annuler
           </MButton>
-          <MButton onClick={save} disabled={!valid || broken || saving}>
+          <MButton onClick={save} disabled={!canSave}>
             {saving ? "Enregistrement…" : "Enregistrer"}
           </MButton>
         </>
       }
     >
-      <div className="flex items-center gap-3">
-        <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
-          {valid && !broken ? (
-            <img src={url.trim()} alt="Aperçu du logo" className="size-8 object-contain" onError={() => setBroken(true)} onLoad={() => setBroken(false)} />
+      <div className="flex items-center gap-4">
+        <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
+          {preview && !broken ? (
+            <img src={preview} alt="Aperçu du logo" className="size-11 object-contain" onError={() => setBroken(true)} />
           ) : (
-            <ImageOff className="size-5 text-[#999]" />
+            <ImageOff className="size-6 text-[#999]" />
           )}
         </span>
         <div className="min-w-0 flex-1">
-          <MField label="URL du logo" htmlFor="flux-logo">
-            <MInput
-              id="flux-logo"
-              value={url}
-              onChange={(e) => {
-                setUrl(e.target.value)
-                setBroken(false)
-              }}
-              placeholder="https://exemple.cm/logo.png"
-            />
-          </MField>
-          {broken && <p className="mt-1.5 text-[12px] text-m-orange-text">Cette image ne se charge pas.</p>}
+          <label className={mButtonClasses("white", "md", "w-full cursor-pointer")}>
+            <Upload /> {file ? "Choisir un autre fichier" : "Importer un fichier"}
+            <input type="file" accept={LOGO_ACCEPT} className="sr-only" onChange={onPick} />
+          </label>
+          <p className="mt-1.5 truncate text-[12px] text-m-soft">{file ? file.name : "PNG, JPG, WEBP, GIF, SVG ou ICO · 1 Mo max"}</p>
         </div>
       </div>
+
+      <div className="flex items-center gap-3 text-[12px] text-m-soft">
+        <span className="h-px flex-1 bg-m-line" /> ou un lien <span className="h-px flex-1 bg-m-line" />
+      </div>
+
+      <MField label="URL du logo" htmlFor="flux-logo">
+        <MInput
+          id="flux-logo"
+          value={url}
+          onChange={(e) => {
+            setUrl(e.target.value)
+            setBroken(false)
+            if (file) {
+              URL.revokeObjectURL(file.preview)
+              setFile(null)
+            }
+          }}
+          placeholder="https://exemple.cm/logo.png"
+        />
+      </MField>
+      {broken && <p className="-mt-3 text-[12px] text-m-orange-text">Cette image ne se charge pas.</p>}
     </MDialog>
   )
 }

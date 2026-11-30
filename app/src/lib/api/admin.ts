@@ -51,6 +51,16 @@ export async function updateFluxAdmin(
   return data.flux
 }
 
+/** Envoie un fichier de logo pour un flux (PNG, JPG, WEBP, GIF, SVG ou ICO, 1 Mo max). */
+export async function uploadFluxLogo(id: string, file: Blob, filename: string): Promise<AdminFluxItem> {
+  const form = new FormData()
+  form.append("logo", file, filename)
+  const { data } = await apiClient.post<{ flux: AdminFluxItem }>(`/flux/admin/${id}/logo`, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  })
+  return data.flux
+}
+
 export async function importOpml(payload: ImportOpmlPayload): Promise<ImportOpmlResponse> {
   const { data } = await apiClient.post<ImportOpmlResponse>("/flux/admin/import-opml", payload)
   return data

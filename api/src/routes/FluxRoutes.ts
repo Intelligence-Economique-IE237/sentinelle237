@@ -4,6 +4,8 @@ import FluxController from "../controllers/FluxController";
 import ValidateRequest from "../middlewares/ValidateRequest";
 import { createFluxSchema, epingleSchema, updateFluxByAdminSchema } from "../validations/FluxValidations";
 import Auth from "../middlewares/Auth";
+import { uploadLogo } from "../middlewares/upload";
+import { HttpException } from "../utils/HttpExceptions";
 
 const router = Router();
 const fluxController = new FluxController();
@@ -16,6 +18,17 @@ router
     authMiddleware.verifyRoles([Role.admin]),
     ValidateRequest(updateFluxByAdminSchema),
     fluxController.updateByAdmin.bind(fluxController)
+  )
+  .post(
+    "/admin/:id/logo",
+    authMiddleware.verifyRoles([Role.admin]),
+    (req, res, next) =>
+      uploadLogo.single("logo")(req, res, (err: unknown) => {
+        if (!err) return next();
+        const code = (err as { code?: string }).code;
+        next(new HttpException(400, code === "LIMIT_FILE_SIZE" ? "Logo trop lourd (1 Mo maximum)" : (err as Error).message));
+      }),
+    fluxController.uploadLogo.bind(fluxController)
   )
   .get("/suggestions", fluxController.getSuggestions.bind(fluxController))
   .post("/", ValidateRequest(createFluxSchema), fluxController.create.bind(fluxController))

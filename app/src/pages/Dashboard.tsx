@@ -117,9 +117,6 @@ function fromInteraction(a: ArticleFavori | ArticleAnnote): DisplayArticle {
   }
 }
 
-/** Règle éditoriale : un article s'affiche seulement avec une image et une vraie description. */
-const isComplete = (a: DisplayArticle) => !!a.imageUrl && (a.excerpt ?? "").trim().length >= 30
-
 const sortedDesc = (list: DisplayArticle[]) =>
   [...list].sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
 
@@ -258,7 +255,7 @@ export default function Dashboard() {
   )
 
   const todayArticles = useMemo(
-    () => sortedDesc(allArticles.filter((a) => isToday(a.publishedAt) && isComplete(a))).map(enrich),
+    () => sortedDesc(allArticles.filter((a) => isToday(a.publishedAt))).map(enrich),
     [allArticles, enrich]
   )
   // Filtre par catégorie de flux (pastilles « Pour toi / Économie / … »)
@@ -281,11 +278,11 @@ export default function Dashboard() {
   // Mode défilement vertical : ouvert par « ?mode=defilement »
   const scrollerOpen = new URLSearchParams(location.search).get("mode") === "defilement"
   const scrollerArticles = useMemo(() => {
-    const base = todayFiltered.length > 0 ? todayFiltered : sortedDesc(allArticles.filter(isComplete)).slice(0, 60).map(enrich)
+    const base = todayFiltered.length > 0 ? todayFiltered : sortedDesc(allArticles).slice(0, 60).map(enrich)
     return base.filter((a) => a.reaction !== "pas_interesse")
   }, [todayFiltered, allArticles, enrich])
   const closeScroller = useCallback(() => navigate({ search: "" }, { replace: true }), [navigate])
-  const feedArticles = useMemo(() => feedInfinite.items.filter(isComplete).map(enrich), [feedInfinite.items, enrich])
+  const feedArticles = useMemo(() => feedInfinite.items.map(enrich), [feedInfinite.items, enrich])
   const favorisArticles = useMemo(() => favorisInfinite.items.map(enrich), [favorisInfinite.items, enrich])
   const annotesArticles = useMemo(() => annotesInfinite.items.map(enrich), [annotesInfinite.items, enrich])
 

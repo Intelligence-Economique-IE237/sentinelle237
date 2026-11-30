@@ -1,4 +1,4 @@
-import { FLUX_WITH_LOGO, enrichMissing, findSiteLogo, pickDescription, pickImage } from "../utils/articleMedia";
+import { enrichMissing, findSiteLogo, pickDescription, pickImage } from "../utils/articleMedia";
 import { FluxType, type Prisma } from "@prisma/client";
 import FluxRepository from "../repositories/FluxRepository";
 import ArticleRepository from "../repositories/ArticleRepository";
@@ -165,10 +165,9 @@ export default class FluxService {
   }
 
   /**
-   * Enregistre les nouveaux articles d'un flux. Règle éditoriale : un article n'est gardé
-   * que s'il a une image ET une description ; on tente d'abord de les récupérer depuis
-   * la page de l'article. Ceux qui restent incomplets ne sont pas enregistrés (ils seront
-   * retentés à la collecte suivante).
+   * Enregistre les nouveaux articles d'un flux. Quand l'image ou la description manque
+   * dans le flux, on tente de la récupérer depuis la page de l'article (balises Open Graph).
+   * Tous les articles sont enregistrés, complets ou non.
    */
   private async saveArticles(flux_id: string, items: ParsedFeed["items"]): Promise<number> {
     const withLink = items.filter((item) => !!item.link);
@@ -184,12 +183,12 @@ export default class FluxService {
     );
 
     const data: Prisma.ArticleCreateManyInput[] = prepared
-        .filter((p) => p.image && p.description)
         .map(({ item, image, description }) => ({
           flux_id,
           titre: extractText(item.title as unknown) ?? "Sans titre",
           lien: item.link as string,
-          description,
+          // Description nettoyée, sinon le texte brut du flux (même court)
+          description: description ?? extractText(item.contentSnippet as unknown) ?? extractText(item.content as unknown) ?? null,
           image,
           auteur: extractText(item.creator as unknown) ?? null,
           date_publication: safeDate(item.isoDate) ?? safeDate(item.pubDate),
@@ -273,11 +272,8 @@ export default class FluxService {
       return { flux: existing, articles, total, alreadyExisted: true };
     }
 
-    // Règle éditoriale : pas de flux sans logo
+    // Logo du flux, sinon logo trouvé sur le site (peut rester vide : l'admin peut l'ajouter)
     const logo = await this.resolveLogo(crawlData.logo, [crawlData.url_site, this.normalizeUrl(input.identifiant), crawlData.lien_rss]);
-    if (!logo) {
-      throw new HttpException(422, "Aucun logo n'a été trouvé pour cette source : Sentinelle n'ajoute que des sources avec un logo.");
-    }
 
     const flux = await this.fluxRepository.create({
       nom: input.nom || crawlData.nom || input.identifiant,
@@ -299,8 +295,7 @@ export default class FluxService {
 
   async getMyFlux(userId: string, query: ListMyFluxQuery) {
     const skip = (query.page - 1) * query.limit;
-    // Les flux sans logo ne sont pas affichés
-    const fluxWhere: Prisma.FluxWhereInput = { ...FLUX_WITH_LOGO };
+    const fluxWhere: Prisma.FluxWhereInput = {};
     if (query.zone) fluxWhere.zone = query.zone;
     if (query.type) fluxWhere.type = query.type;
     if (query.categorie) {
@@ -456,7 +451,7 @@ export default class FluxService {
 
   async getSuggestions(userId: string, query: ListSuggestionsQuery) {
     const skip = (query.page - 1) * query.limit;
-    const where: Prisma.FluxWhereInput = { ...FLUX_WITH_LOGO };
+    const where: Prisma.FluxWhereInput = {};
     if (query.zone) where.zone = query.zone;
     if (query.categorie) {
       const categorieId = await this.resolveCategorieId(query.categorie);
@@ -482,7 +477,7 @@ export default class FluxService {
 
   async quickSubscribe(userId: string, id_flux: string) {
     const flux = await this.fluxRepository.getById(id_flux);
-    if (!flux || !flux.logo) throw new HttpException(404, "Flux introuvable");
+    if (!flux) throw new HttpException(404, "Flux introuvable");
 
     const alreadySubscribed = await this.userFluxRepository.exists(userId, id_flux);
     if (alreadySubscribed) throw new HttpException(409, "Vous suivez déjà ce flux");
