@@ -57,21 +57,21 @@ export function AdminOverviewTab({ pseudo, onNavigate }: AdminOverviewTabProps) 
         <div>
           <h1 className="text-[30px] leading-tight font-medium tracking-[-0.02em] sm:text-[34px]">
             Bienvenue{pseudo ? ", " : ""}
-            {pseudo && <span className="text-[#a9a6d6]">{pseudo}</span>}
+            {pseudo && <span className="text-m-name">{pseudo}</span>}
           </h1>
           <div className="mt-5 flex flex-wrap gap-2">
             <RatePill label="Flux en panne" value={pct(f?.enPanne ?? 0, f?.total ?? 0)} className="bg-m-pink text-white" loading={loading} />
-            <RatePill label="Comptes vérifiés" value={pct(verified, users.length)} className="bg-white text-[#111]" loading={!users.length} />
+            <RatePill label="Comptes vérifiés" value={pct(verified, users.length)} className="bg-m-ink text-m-bg" loading={!users.length} />
             <RatePill
               label="Flux à jour"
               value={pct(f?.aJour ?? 0, f?.total ?? 0)}
-              className="bg-m-surface-4 text-m-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]"
+              className="bg-m-surface-4 text-m-ink shadow-[inset_0_0_0_1px_var(--color-m-line)]"
               loading={loading}
             />
             <RatePill
               label="Administrateurs"
               value={pct(admins, users.length)}
-              className="v2-stripe bg-m-surface-2 text-m-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]"
+              className="v2-stripe bg-m-surface-2 text-m-ink shadow-[inset_0_0_0_1px_var(--color-m-line)]"
               loading={!users.length}
             />
           </div>
@@ -170,7 +170,7 @@ export function AdminOverviewTab({ pseudo, onNavigate }: AdminOverviewTabProps) 
             <button
               type="button"
               onClick={() => onNavigate?.("flux")}
-              className="flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[12px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] hover:bg-m-surface-2"
+              className="flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[12px] shadow-[inset_0_0_0_1px_var(--color-m-line)] hover:bg-m-surface-2"
             >
               Tous les flux <ChevronDown className="size-3.5 -rotate-90" />
             </button>
@@ -201,7 +201,7 @@ export function AdminOverviewTab({ pseudo, onNavigate }: AdminOverviewTabProps) 
             <AssistTile icon={Rss} color="text-[#4d7cfe]" label="Rapport hebdo" />
             <AssistTile icon={ShieldCheck} color="text-[#a06bf0]" label="Modération" />
           </div>
-          <div className="mt-4 flex h-11 items-center gap-2 rounded-full bg-m-surface-2 px-4 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+          <div className="mt-4 flex h-11 items-center gap-2 rounded-full bg-m-surface-2 px-4 shadow-[inset_0_0_0_1px_var(--color-m-line)]">
             <label htmlFor="admin-assistant" className="sr-only">
               Pose une question
             </label>
@@ -243,7 +243,7 @@ function BigNumber({ label, value, delta }: { label: string; value?: number; del
     <div className="flex flex-col items-start sm:items-end">
       <div className="flex items-start gap-2">
         {delta !== undefined && (
-          <span className={cn("mt-1.5 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold tabular-nums", up ? "text-[#1a7f43]" : "text-[#c2334f]")}>
+          <span className={cn("mt-1.5 rounded-full bg-m-surface px-1.5 py-0.5 text-[10px] font-bold tabular-nums shadow-[var(--m-card-shadow)]", up ? "text-m-green-text" : "text-m-orange-text")}>
             {up ? "+" : "−"}
             {Math.abs(delta)} %
           </span>
@@ -259,7 +259,7 @@ function BigNumber({ label, value, delta }: { label: string; value?: number; del
 
 function SummaryRow({ dot, label, value }: { dot: string; label: string; value?: number }) {
   return (
-    <div className="flex items-center justify-between rounded-[12px] bg-m-surface-2 px-3 py-2.5 text-[13px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
+    <div className="flex items-center justify-between rounded-[12px] bg-m-surface-2 px-3 py-2.5 text-[13px] shadow-[inset_0_0_0_1px_var(--color-m-line)]">
       <span className="flex items-center gap-2">
         <span className={cn("size-2 rounded-full", dot)} /> {label}
       </span>
@@ -303,7 +303,7 @@ function LineChart({ a, b }: { a: { date: string; total: number }[]; b: { date: 
           const x = (a.indexOf(t) / Math.max(1, a.length - 1)) * W
           return (
             <g key={t.date}>
-              <line x1={x} y1={0} x2={x} y2={H} stroke="rgba(255,255,255,0.06)" />
+              <line x1={x} y1={0} x2={x} y2={H} stroke="var(--color-m-line)" />
               <text x={Math.min(Math.max(x, 18), W - 18)} y={H + 18} textAnchor="middle" fontSize="11" fill="#8b8b93">
                 {new Date(t.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
               </text>
@@ -331,9 +331,9 @@ function FluxTicket({ flux, offset, now }: { flux: AdminStats["fluxEnErreur"][nu
     // URL invalide : on garde le lien brut
   }
   return (
-    <div className={cn("flex min-w-0 flex-col rounded-[16px] bg-m-surface-2 p-3.5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]", offset && "sm:translate-y-3")}>
+    <div className={cn("flex min-w-0 flex-col rounded-[16px] bg-m-surface-2 p-3.5 shadow-[inset_0_0_0_1px_var(--color-m-line)]", offset && "sm:translate-y-3")}>
       <div className="flex items-start justify-between gap-2">
-        <span className={cn("rounded-full px-3 py-1 text-[12px]", flux.last_crawled_at ? "bg-white text-[#111]" : "bg-[#5b5bf0] text-white")}>
+        <span className={cn("rounded-full px-3 py-1 text-[12px]", flux.last_crawled_at ? "bg-m-ink text-m-bg" : "bg-[#5b5bf0] text-white")}>
           {flux.last_crawled_at ? "En panne" : "Jamais collecté"}
         </span>
         <span className="text-right text-[11px] text-m-body">
@@ -372,7 +372,7 @@ function Bubbles({ data }: { data: { type: string; total: number }[] }) {
 
 function AssistTile({ icon: Icon, color, label }: { icon: typeof Rss; color: string; label: string }) {
   return (
-    <span className="flex items-center gap-2 rounded-[10px] bg-m-surface-2 px-3 py-2.5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]">
+    <span className="flex items-center gap-2 rounded-[10px] bg-m-surface-2 px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--color-m-line)]">
       <Icon className={cn("size-4 shrink-0", color)} />
       {label}
     </span>
