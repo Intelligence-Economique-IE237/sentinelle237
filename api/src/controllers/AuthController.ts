@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction, CookieOptions } from "express";
+import { getFrontendUrl } from "../utils/frontendUrl";
 import { HttpException } from "../utils/HttpExceptions";
 import AuthService from "../services/AuthService";
 
@@ -27,8 +28,7 @@ export default class AuthController {
     }
 
     async verifyEmail(req: Request, res: Response) {
-        const { FRONTEND_ORIGINS } = process.env as { [key: string]: string };
-        const frontendUrl = FRONTEND_ORIGINS.split(",")[0].trim(); // prend la première origine si plusieurs
+        const frontendUrl = getFrontendUrl();
         const { token } = req.query as { token: string };
 
         try {
