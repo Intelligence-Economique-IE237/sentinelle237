@@ -3,7 +3,7 @@ import type React from "react"
 import { Check, ChevronRight, Search } from "lucide-react"
 import { toast } from "@/components/mira/toast-manager"
 import { ApiError } from "@/lib/api/client"
-import { addFlux, getFluxSuggestions, subscribeToFlux } from "@/lib/api/feeds"
+import { addFlux, getAllFluxSuggestions, subscribeToFlux } from "@/lib/api/feeds"
 import type { CategorieFlux, FluxSuggestion, FluxType } from "@/lib/api/types"
 import { MButton, MDialog, MEmpty, MField, MInput, MSegmented, MSelect, MSkeleton } from "@/components/mira/mira"
 import { cn } from "@/lib/utils"
@@ -53,7 +53,7 @@ export function AddFluxDialog({
     setTab(next)
     if (next === "catalog" && catalog.length === 0 && !catalogLoading) {
       setCatalogLoading(true)
-      getFluxSuggestions({ limit: 100 })
+      getAllFluxSuggestions()
         .then(setCatalog)
         .catch(() => toast.add({ title: "Impossible de charger le catalogue", type: "error" }))
         .finally(() => setCatalogLoading(false))
@@ -204,6 +204,11 @@ export function AddFluxDialog({
               className="rounded-full pl-11"
             />
           </div>
+          {!catalogLoading && catalog.length > 0 && (
+            <p className="-mt-1 px-1 text-[12px] text-m-soft">
+              {catalog.length} source{catalog.length > 1 ? "s" : ""} dans le catalogue
+            </p>
+          )}
           <div className="-mx-1 max-h-[46svh] overflow-y-auto px-1">
             {catalogLoading &&
               Array.from({ length: 4 }, (_, i) => <MSkeleton key={i} className="mb-2 h-11 rounded-2xl" />)}

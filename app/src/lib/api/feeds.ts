@@ -35,14 +35,41 @@ export async function getFluxSuggestions(params?: {
   page?: number
   limit?: number
 }): Promise<FluxSuggestion[]> {
-  const { data } = await apiClient.get<unknown>("/flux/suggestions", { params })
-  console.log("[getFluxSuggestions] erreur:", data)
+  return (await getFluxSuggestionsPage(params)).flux
+}
 
-  if (Array.isArray(data)) return data as FluxSuggestion[]
+/** Une page du catalogue, avec la pagination renvoyée par l'API. */
+async function getFluxSuggestionsPage(params?: {
+  zone?: string
+  categorie?: string
+  page?: number
+  limit?: number
+}): Promise<{ flux: FluxSuggestion[]; totalPages: number; total: number }> {
+  const { data } = await apiClient.get<unknown>("/flux/suggestions", { params })
+  if (Array.isArray(data)) return { flux: data as FluxSuggestion[], totalPages: 1, total: data.length }
   const obj = data as Record<string, unknown>
-  if (Array.isArray(obj?.flux)) return obj.flux as FluxSuggestion[]
-  if (Array.isArray(obj?.suggestions)) return obj.suggestions as FluxSuggestion[]
-  return []
+  const flux = (Array.isArray(obj?.flux) ? obj.flux : Array.isArray(obj?.suggestions) ? obj.suggestions : []) as FluxSuggestion[]
+  const pagination = obj?.pagination as { totalPages?: number; total?: number } | undefined
+  return { flux, totalPages: pagination?.totalPages ?? 1, total: pagination?.total ?? flux.length }
+}
+
+/**
+ * Catalogue complet : l'API renvoie au plus 100 flux par page, on enchaîne donc toutes les pages
+ * (les suivantes en parallèle une fois le nombre de pages connu).
+ */
+export async function getAllFluxSuggestions(params?: { zone?: string; categorie?: string }): Promise<FluxSuggestion[]> {
+  const LIMIT = 100
+  const first = await getFluxSuggestionsPage({ ...params, page: 1, limit: LIMIT })
+  const pages = Math.min(first.totalPages, 50)
+  if (pages <= 1) return first.flux
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) => getFluxSuggestionsPage({ ...params, page: i + 2, limit: LIMIT }))
+  )
+  // Dédoublonne au cas où un flux serait ajouté pendant le chargement
+  const seen = new Set<string>()
+  return [first, ...rest]
+    .flatMap((p) => p.flux)
+    .filter((f) => (seen.has(f.id_flux) ? false : (seen.add(f.id_flux), true)))
 }
 
 export async function subscribeToFlux(id: string): Promise<Flux> {
