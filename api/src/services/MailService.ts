@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { getFrontendUrl } from "../utils/frontendUrl";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -189,7 +190,8 @@ export class MailService {
   });
 }
     async sendResetPasswordEmail(to: string, pseudo: string, rawToken: string, hours = 1) {
-  const lien = `${APP_URL}/reset-password?token=${rawToken}`; // route FRONTEND, pas backend
+  // Page de l'app (front), pas de l'API : APP_URL désigne l'API
+  const lien = `${getFrontendUrl()}/reset-password?token=${encodeURIComponent(rawToken)}`;
 
   const html = `<!DOCTYPE html>
 <html lang="fr">

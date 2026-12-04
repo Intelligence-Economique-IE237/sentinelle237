@@ -5,6 +5,7 @@ import cors from "cors";
 import { connectToDB } from "./config/db";
 import { AppRoutes } from "./routes/AppRoutes";
 import ErrorHandler from "./middlewares/ErrorHandler";
+import { getFrontendUrl } from "./utils/frontendUrl";
 import { HttpException } from "./utils/HttpExceptions";
 import { startFluxRefreshJob } from "./jobs/FluxRefreshJob";
 import { startAlerteJobs } from "./jobs/AlerteJob";
@@ -32,6 +33,13 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 app.use("/api", AppRoutes);
+
+// Anciens liens de réinitialisation envoyés avec l'adresse de l'API : on renvoie vers la page de l'app
+app.get("/reset-password", (req: Request, res: Response) => {
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+  const target = `${getFrontendUrl()}/reset-password${token ? `?token=${encodeURIComponent(token)}` : ""}`;
+  res.redirect(302, target);
+});
 
 app.use((_req: Request, _res: Response, next: NextFunction) => {
   next(new HttpException(404, "Route not found"));
