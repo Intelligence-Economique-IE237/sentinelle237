@@ -1,3 +1,5 @@
+# Contexte de construction : la RACINE du dépôt (Coolify : Base directory « / »,
+# Dockerfile location « /reco/Dockerfile »). Les chemins COPY partent donc de la racine.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -7,7 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv
 
-COPY requirements.txt .
+COPY reco/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Le modèle d'embeddings est téléchargé une fois, pendant la construction de l'image :
@@ -19,7 +21,7 @@ RUN python -c "import os; from fastembed import TextEmbedding; TextEmbedding(mod
 # Au démarrage, aucun appel réseau vers Hugging Face : le modèle est déjà dans l'image
 ENV HF_HUB_OFFLINE=1
 
-COPY app ./app
+COPY reco/app ./app
 
 RUN useradd --create-home --uid 10001 reco && chown -R reco /models
 USER reco

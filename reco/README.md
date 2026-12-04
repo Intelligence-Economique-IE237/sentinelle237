@@ -35,6 +35,14 @@ Service interne (FastAPI) qui classe le fil « Pour toi ». Il est appelé uniqu
    - Les articles déjà vus descendent, et ceux marqués « Pas intéressé » disparaissent.
    - Chaque article reçoit une raison, affichée dans le badge « Pourquoi cet article ? ».
 
+## Déploiement (Coolify)
+
+- **Build pack** : Dockerfile.
+- **Base directory** : `/`, c'est-à-dire la racine du dépôt.
+- **Dockerfile location** : `/reco/Dockerfile`. Les chemins `COPY` du Dockerfile partent de la racine du dépôt.
+- **Port exposé** : `8000`. Aucun domaine public n'est nécessaire.
+- Pour `DATABASE_URL` et `RECO_TOKEN`, décoche « Build Variable » (disponible au build) : ces secrets ne servent qu'à l'exécution.
+
 ## Variables d'environnement
 
 | Variable | Obligatoire | Rôle |
