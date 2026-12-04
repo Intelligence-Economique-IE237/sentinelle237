@@ -21,7 +21,7 @@ import { toast } from "@/components/mira/toast-manager"
 import { useCache } from "@/context/CacheContext"
 import { createAlerte, getAlertes } from "@/lib/api/alerts"
 import { ApiError } from "@/lib/api/client"
-import { getCategoriesFlux, getFluxSuggestions, getMyFluxes, subscribeToFlux } from "@/lib/api/feeds"
+import { getAllFluxSuggestions, getCategoriesFlux, getMyFluxes, subscribeToFlux } from "@/lib/api/feeds"
 import {
   FLUX_ZONES,
   type CategorieFlux,
@@ -87,7 +87,7 @@ export function Onboarding({
     getCategoriesFlux()
       .then(setCategories)
       .catch(() => setCategories([]))
-    getFluxSuggestions({ limit: 100 })
+    getAllFluxSuggestions()
       .then(setCatalogue)
       .catch(() => setCatalogue([]))
   }, [])
