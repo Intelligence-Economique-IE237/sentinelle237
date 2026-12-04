@@ -1,7 +1,16 @@
 import { Router } from "express";
 import AuthController from "../controllers/AuthController";
 import ValidateRequest from "../middlewares/ValidateRequest";
-import { loginLimiter, registerLimiter, forgotPasswordLimiter } from "../middlewares/RateLimiter";
+import {
+    forgotPasswordAccountLimiter,
+    forgotPasswordIpLimiter,
+    loginAccountLimiter,
+    loginIpLimiter,
+    registerLimiter,
+    resendVerificationLimiter,
+    resetPasswordLimiter,
+    totpLimiter,
+} from "../middlewares/RateLimiter";
 import { forgotPasswordSchema, resetPasswordSchema } from "../validations/UserValidations";
 import {
     loginUserSchema,
@@ -23,30 +32,34 @@ router
     .get("/verify-email", authController.verifyEmail.bind(authController))
     .post(
         "/resend-verification",
+        resendVerificationLimiter,
         ValidateRequest(resendVerificationSchema),
         authController.resendVerification.bind(authController)
     )
     .post(
         "/login",
-        loginLimiter,
+        loginIpLimiter,
+        loginAccountLimiter,
         ValidateRequest(loginUserSchema),
         authController.login.bind(authController)
     )
     .post(
         "/login/totp",
-        loginLimiter,
+        totpLimiter,
         ValidateRequest(verifyTotpLoginSchema),
         authController.verifyTotpLogin.bind(authController)
     )
     .post("/refresh", authController.refresh.bind(authController))
     .post(
         "/forgot-password",
-        forgotPasswordLimiter,
+        forgotPasswordIpLimiter,
+        forgotPasswordAccountLimiter,
         ValidateRequest(forgotPasswordSchema),
         authController.forgotPassword.bind(authController)
     )
     .post(
         "/reset-password",
+        resetPasswordLimiter,
         ValidateRequest(resetPasswordSchema),
         authController.resetPassword.bind(authController)
     )
