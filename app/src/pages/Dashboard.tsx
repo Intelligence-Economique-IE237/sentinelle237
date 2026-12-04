@@ -53,6 +53,8 @@ import {
 } from "@/lib/api/alerts"
 import { ApiError } from "@/lib/api/client"
 import { getCategoriesFlux, getFluxArticles, getFluxArticlesPage, getMyFluxes } from "@/lib/api/feeds"
+import { getPourToiPage } from "@/lib/api/reco"
+import { setRecoContext } from "@/lib/recoContext"
 import {
   createDossier,
   deleteDossier,
@@ -74,6 +76,7 @@ import type {
   Dossier,
   Flux,
   FluxArticle,
+  PourToiArticle,
   Frequence,
   Langue,
   NombreResultats,
@@ -98,6 +101,14 @@ function toDisplay(a: FluxArticle, feedId: string, feedName: string): DisplayArt
     savedForLater: a.favori,
     annotation: a.note ?? null,
     reaction: a.reaction ?? null,
+  }
+}
+
+function fromPourToi(a: PourToiArticle): DisplayArticle {
+  return {
+    ...toDisplay(a, a.flux_id, a.flux?.nom ?? ""),
+    feedLogo: a.flux?.logo ?? null,
+    reco: a.reco,
   }
 }
 
@@ -277,12 +288,38 @@ export default function Dashboard() {
   )
   const todayReveal = useRevealCount(todayFiltered.length, STEP, "today")
 
+  // --- « Pour toi » : fil classé par le modèle de recommandation (repli chronologique côté API) ---
+  const pourToiActive = selected.type === "today" && categoryFilter === "all"
+  const [pourToiMode, setPourToiMode] = useState<"reco" | "chrono">("reco")
+  const pourToi = useServerInfinite<DisplayArticle>(
+    "pour-toi",
+    async (page) => {
+      const res = await getPourToiPage({ page, limit: STEP })
+      setPourToiMode(res.mode)
+      return { data: res.data.map(fromPourToi), total: res.total, totalPages: res.totalPages }
+    },
+    pourToiActive
+  )
+  const pourToiArticles = useMemo(() => {
+    const seen = new Set<string>()
+    return pourToi.items.filter((a) => (seen.has(a.id_article) ? false : (seen.add(a.id_article), true))).map(enrich)
+  }, [pourToi.items, enrich])
+  // Les signaux envoyés depuis « Pour toi » sont marqués comme tels (comparaison reco / chronologique dans l'admin)
+  useEffect(() => {
+    setRecoContext(pourToiActive && pourToiMode === "reco", pourToi.items)
+  }, [pourToiActive, pourToiMode, pourToi.items])
+
   // Mode défilement vertical : ouvert par « ?mode=defilement »
   const scrollerOpen = new URLSearchParams(location.search).get("mode") === "defilement"
   const scrollerArticles = useMemo(() => {
-    const base = todayFiltered.length > 0 ? todayFiltered : sortedDesc(allArticles).slice(0, 60).map(enrich)
+    const base =
+      pourToiActive && pourToiArticles.length > 0
+        ? pourToiArticles
+        : todayFiltered.length > 0
+          ? todayFiltered
+          : sortedDesc(allArticles).slice(0, 60).map(enrich)
     return base.filter((a) => a.reaction !== "pas_interesse")
-  }, [todayFiltered, allArticles, enrich])
+  }, [pourToiActive, pourToiArticles, todayFiltered, allArticles, enrich])
   const closeScroller = useCallback(() => navigate({ search: "" }, { replace: true }), [navigate])
   const feedArticles = useMemo(() => feedInfinite.items.map(enrich), [feedInfinite.items, enrich])
   const favorisArticles = useMemo(() => favorisInfinite.items.map(enrich), [favorisInfinite.items, enrich])
@@ -663,11 +700,11 @@ export default function Dashboard() {
 
       {selected.type === "today" && (
         <ArticleGrid
-          articles={todayFiltered.slice(0, todayReveal.visible)}
+          articles={pourToiActive ? pourToiArticles : todayFiltered.slice(0, todayReveal.visible)}
           handlers={handlers}
-          loading={allArticlesLoading && !allArticlesData}
-          hasMore={todayReveal.hasMore}
-          onReveal={todayReveal.revealMore}
+          loading={pourToiActive ? pourToi.initialLoading : allArticlesLoading && !allArticlesData}
+          hasMore={pourToiActive ? pourToi.hasMore : todayReveal.hasMore}
+          onReveal={pourToiActive ? pourToi.loadMore : todayReveal.revealMore}
           step={STEP}
           deck
           onOpenScroller={() => navigate({ search: "?mode=defilement" })}
@@ -679,7 +716,9 @@ export default function Dashboard() {
           empty={emptyState(
             feeds.length === 0
               ? "Tu ne suis encore aucun flux. Ajoute une source avec le bouton + de la barre latérale."
-              : "Aucun article publié aujourd’hui pour l’instant dans tes flux."
+              : pourToiActive
+                ? "Aucun article récent dans tes flux pour l’instant."
+                : "Aucun article publié aujourd’hui pour l’instant dans tes flux."
           )}
         />
       )}
@@ -876,7 +915,13 @@ export default function Dashboard() {
 
       {/* Mode défilement vertical */}
       {scrollerOpen && (
-        <VerticalScroller articles={scrollerArticles} handlers={handlers} onClose={closeScroller} onSeen={markSeen} />
+        <VerticalScroller
+          articles={scrollerArticles}
+          handlers={handlers}
+          onClose={closeScroller}
+          onSeen={markSeen}
+          onNearEnd={pourToiActive ? pourToi.loadMore : undefined}
+        />
       )}
 
       {/* Lecture d'un article */}

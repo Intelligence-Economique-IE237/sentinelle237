@@ -87,6 +87,12 @@ export default class ArticleRepository {
     return await this.db.article.findUnique({ where: { id_article } });
   }
 
+  /** Article d'un flux du catalogue public (flux suggéré) ? */
+  async isFromCatalogue(id_article: string) {
+    const n = await this.db.article.count({ where: { id_article, flux: { is_suggestion: true } } });
+    return n > 0;
+  }
+
   async getByLiens(flux_id: string, liens: string[]) {
     return await this.db.article.findMany({ where: { flux_id, lien: { in: liens } } });
   }

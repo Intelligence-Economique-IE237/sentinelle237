@@ -38,6 +38,8 @@ model User {
   // Parcours d'accueil et visite guidée (null = pas encore fait)
   onboarding_termine_at           DateTime?
   tutoriel_termine_at             DateTime?
+  // Réinitialisation des préférences de recommandation : les signaux antérieurs sont ignorés
+  reco_reset_at                   DateTime?
 
   totpRecoveryCodes   TotpRecoveryCode[]
   fluxCrees           Flux[]               @relation("FluxCreator")
@@ -226,10 +228,13 @@ model ArticleSignal {
   valeur     String?
   /// Écran d'origine : fil, defilement, lecture
   source     String?
+  /// Classement du fil où l'article a été vu : reco, reco_decouverte ou chrono
+  classement String?
   createdAt  DateTime          @default(now())
 
   @@index([user_id, createdAt])
   @@index([article_id])
+  @@index([createdAt])
   @@map("article_signals")
 }
 

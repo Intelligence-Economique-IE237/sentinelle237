@@ -13,6 +13,7 @@ import { MLRoutes } from "./MLRoutes";
 import { RevueRoutes } from "./RevueRoutes";
 import { PushRoutes } from "./PushRoutes";
 import { AdminRoutes } from "./AdminRoutes";
+import { RecoRoutes } from "./RecoRoutes";
 import Auth from "../middlewares/Auth";
 
 const router = Router();
@@ -32,5 +33,6 @@ router.use("/ml", authMiddleware.verifyToken, MLRoutes);
 router.use("/revues", authMiddleware.verifyToken, RevueRoutes);
 router.use("/push", authMiddleware.verifyToken, PushRoutes);
 router.use("/admin", authMiddleware.verifyToken, AdminRoutes);
+router.use("/recommandations", authMiddleware.verifyToken, RecoRoutes);
 
 export { router as AppRoutes };

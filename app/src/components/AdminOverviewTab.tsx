@@ -134,15 +134,15 @@ export function AdminOverviewTab({ pseudo, onNavigate }: AdminOverviewTabProps) 
             <p className="text-[16px] font-semibold">Recommandation</p>
             <button
               type="button"
-              onClick={() => onNavigate?.("ml")}
-              aria-label="Ouvrir Machine Learning"
+              onClick={() => onNavigate?.("reco")}
+              aria-label="Ouvrir la recommandation"
               className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-white/20 hover:bg-white/30"
             >
               <ArrowUpRight className="size-4" />
             </button>
           </div>
           <p className="mt-2.5 text-[13px] leading-[1.45] text-[#e4ecff]">
-            Les réactions et le temps de lecture alimentent l’entraînement du futur modèle de recommandation.
+            Les réactions et le temps de lecture entraînent chaque nuit le modèle qui classe le fil « Pour toi ».
           </p>
           <div className="relative mt-6 h-[118px]">
             <div className="absolute top-[46px] right-0 left-1.5 flex -rotate-3 items-center justify-between rounded-[12px] bg-[#cfe0ff] px-3.5 py-3 text-[13px] text-[#1b2a55]">

@@ -196,6 +196,19 @@ export interface FluxArticle {
 }
 
 
+/** Recommandation attachée à un article du fil « Pour toi ». */
+export interface RecoInfo {
+  decouverte: boolean
+  raison: { code: string; texte: string }
+  score: number
+}
+
+export interface PourToiArticle extends FluxArticle {
+  flux_id: string
+  flux: { id_flux: string; nom: string; logo: string | null; categorie_id: string | null }
+  reco: RecoInfo | null
+}
+
 export interface CategorieFlux {
   id_categorie: string
   code: string

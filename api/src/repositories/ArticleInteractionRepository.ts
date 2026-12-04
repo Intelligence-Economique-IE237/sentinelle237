@@ -74,17 +74,20 @@ export default class ArticleInteractionRepository {
     }
 
     async createSignals(
-        rows: { user_id: string; article_id: string; type: TypeSignalArticle; duree_ms?: number | null; valeur?: string | null; source?: string | null }[]
+        rows: { user_id: string; article_id: string; type: TypeSignalArticle; duree_ms?: number | null; valeur?: string | null; source?: string | null; classement?: string | null }[]
     ) {
         if (rows.length === 0) return { count: 0 };
         return await this.db.articleSignal.createMany({ data: rows });
     }
 
-    /** Parmi `article_ids`, ceux qui appartiennent à un flux suivi par l'utilisateur. */
+    /** Parmi `article_ids`, ceux d'un flux suivi par l'utilisateur ou du catalogue public. */
     async filterAccessibleArticleIds(user_id: string, article_ids: string[]) {
         if (article_ids.length === 0) return [];
         const rows = await this.db.article.findMany({
-            where: { id_article: { in: article_ids }, flux: { subscribers: { some: { user_id } } } },
+            where: {
+                id_article: { in: article_ids },
+                OR: [{ flux: { subscribers: { some: { user_id } } } }, { flux: { is_suggestion: true } }],
+            },
             select: { id_article: true },
         });
         return rows.map((r) => r.id_article);

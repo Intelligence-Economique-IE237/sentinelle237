@@ -4,7 +4,7 @@ import { MIconButton } from "@/components/mira/mira"
 import { trackSignal } from "@/lib/signals"
 import type { ReactionArticle } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
-import { SourceAvatar, type ArticleHandlers } from "./articles"
+import { RecoBadge, SourceAvatar, type ArticleHandlers } from "./articles"
 import { timeAgo, type DisplayArticle } from "./articleUtils"
 
 /** En dessous de ce temps, on considère que l'article a été « passé ». */
@@ -20,21 +20,26 @@ export function VerticalScroller({
   handlers,
   onClose,
   onSeen,
+  onNearEnd,
 }: {
   articles: DisplayArticle[]
   handlers: ArticleHandlers
   onClose: () => void
   /** Appelé quand un article est resté affiché assez longtemps pour être considéré comme lu. */
   onSeen: (article: DisplayArticle) => void
+  /** Appelé à l'approche de la fin de la liste, pour charger la suite (fil « Pour toi »). */
+  onNearEnd?: () => void
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
   const current = useRef<{ id: string; since: number } | null>(null)
   const listRef = useRef(articles)
   const seenRef = useRef(onSeen)
+  const nearEndRef = useRef(onNearEnd)
   useEffect(() => {
     listRef.current = articles
     seenRef.current = onSeen
+    nearEndRef.current = onNearEnd
   })
 
   const closeSlide = useCallback(() => {
@@ -63,6 +68,7 @@ export function VerticalScroller({
           closeSlide()
           current.current = { id: a.id_article, since: Date.now() }
           setIndex(i)
+          if (i >= listRef.current.length - 4) nearEndRef.current?.()
         }
       },
       { root, threshold: 0.6 }
@@ -205,7 +211,10 @@ function Slide({
           <SourceAvatar name={article.feedName} logo={article.feedLogo} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-semibold">{article.feedName}</p>
-            <p className="text-[12px] text-m-soft">{timeAgo(article.publishedAt)}</p>
+            <p className="flex items-center gap-1.5 text-[12px] text-m-soft">
+              {timeAgo(article.publishedAt)}
+              <RecoBadge reco={article.reco} />
+            </p>
           </div>
         </div>
         <h2 className="mt-3.5 line-clamp-3 text-[21px] leading-[1.25] font-semibold tracking-[-0.01em] text-pretty">{article.title}</h2>
