@@ -13,7 +13,9 @@ import { mlInferenceService } from "./services/MLInferenceService";
 
 
 const app = express();
-app.set("trust proxy", 1);
+// Nombre de proxys devant l'API (Coolify/Traefik = 1, + Cloudflare = 2), pour lire la vraie IP du visiteur
+const trustProxy = process.env.TRUST_PROXY ?? "1";
+app.set("trust proxy", /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy === "true" ? true : trustProxy);
 
 const { FRONTEND_ORIGINS } = process.env as { [key: string]: string };
 const allowedOrigins = (FRONTEND_ORIGINS || "").split(",").map((o) => o.trim());
