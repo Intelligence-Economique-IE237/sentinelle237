@@ -16,7 +16,7 @@ export function AuthShell({
   wide?: boolean
 }) {
   return (
-    <div className="min-h-svh bg-white font-sans text-[#0a0a0a] antialiased lg:bg-[#e9ebf2] lg:p-10">
+    <div className="v2-auth min-h-svh bg-white font-sans text-[#0a0a0a] antialiased lg:bg-[#e9ebf2] lg:p-10">
       <div className="mx-auto flex min-h-svh w-full max-w-[1280px] overflow-hidden bg-white lg:min-h-[calc(100svh-80px)] lg:rounded-[20px] lg:shadow-[0_30px_60px_rgba(20,24,40,0.10)]">
         <main className="flex w-full flex-col px-6 py-8 sm:px-10 lg:w-[46%] lg:border-r lg:border-[#ededef]">
           <BrandMark />

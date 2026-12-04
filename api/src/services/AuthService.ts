@@ -131,15 +131,24 @@ export default class AuthService {
         const decoded = await this.jwtService.verify(refreshToken, REFRESH_TOKEN_SECRET);
         const user = await this.userService.getById(decoded.id_user as string);
         if (!user.activated) throw new HttpException(403, "Forbidden");
+        // Session ouverte avant une réinitialisation du mot de passe : on la ferme
+        const issuedAt = typeof decoded.iat === "number" ? decoded.iat : 0;
+        if (user.password_changed_at && issuedAt < Math.floor(user.password_changed_at.getTime() / 1000)) {
+            throw new HttpException(403, "Session expirée, reconnecte-toi");
+        }
 
         const { accessToken } = this.jwtService.genAuthTokens(this.buildPayload(user));
         return { accessToken };
     }
 
+    /**
+     * Demande de réinitialisation. La réponse est toujours la même, que le compte existe ou non
+     * (on ne révèle pas quelles adresses sont inscrites) ; l'e-mail part en arrière-plan.
+     */
     async forgotPassword(mail: string) {
-    const user = await this.userService.getByKey("mail", mail);
+    const user = await this.userService.getByKey("mail", mail.trim());
 
-    if (!user) return;
+    if (!user || !user.activated) return;
 
     const rawToken = generateRawToken();
     const hours = Number(process.env.RESET_PASSWORD_TOKEN_EXPIRY_HOURS || 1);
@@ -150,7 +159,9 @@ export default class AuthService {
         token_reset_password_expiration: expiresAt,
     });
 
-    await this.mailService.sendResetPasswordEmail(user.mail, user.pseudo, rawToken);
+    this.mailService.sendResetPasswordEmail(user.mail, user.pseudo, rawToken, hours).catch((err) => {
+        console.error("[forgotPassword] envoi de l'e-mail impossible :", err instanceof Error ? err.message : err);
+    });
     }
 
     async resetPassword(rawToken: string, newPassword: string) {
@@ -168,6 +179,10 @@ export default class AuthService {
         password: hashedPassword,
         token_reset_password: null,
         token_reset_password_expiration: null,
+        // Le lien a été reçu dans la boîte mail : l'adresse est vérifiée
+        verified: true,
+        // Déconnecte les sessions ouvertes avant la réinitialisation
+        password_changed_at: new Date(),
     });
     }
 }

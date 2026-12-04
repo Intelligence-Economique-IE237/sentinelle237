@@ -83,6 +83,31 @@
     color-scheme: dark;
 }
 
+/* Écrans de connexion : toujours clairs, bouton principal noir (modèle « Welcome back »),
+   même quand l'app est en mode nuit */
+.v2-auth {
+    --color-m-bg: #ffffff;
+    --color-m-surface: #ffffff;
+    --color-m-surface-2: #f4f4f7;
+    --color-m-surface-3: #ebebf0;
+    --color-m-surface-4: #dfdfe5;
+    --color-m-line: #e2e2e6;
+    --color-m-ring: #d9d9e0;
+    --color-m-ink: #0a0a0a;
+    --color-m-strong: #222228;
+    --color-m-body: #45454d;
+    --color-m-soft: #6b6b72;
+    --color-m-muted: #8e8e97;
+    --color-m-shiraz: #0a0a0a;
+    --color-m-lime-soft: #eef6ef;
+    --color-m-green-text: #2e7d46;
+    --color-m-peach: #fdecec;
+    --color-m-orange-text: #c24141;
+    --m-card-shadow: 0 0 0 1px rgba(10, 10, 20, 0.06), 0 1px 2px rgba(10, 10, 20, 0.04);
+    color-scheme: light;
+    color: #0a0a0a;
+}
+
 /* Ombres de cartes, selon le thème */
 :root {
   --m-card-shadow: 0 0 0 1px rgba(10, 10, 20, 0.06), 0 1px 2px rgba(10, 10, 20, 0.04);

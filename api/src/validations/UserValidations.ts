@@ -2,6 +2,15 @@ import { Role, Offre } from "@prisma/client";
 import { isRecoveryCodeFormat } from "../utils/recoveryCodes";
 import { z } from "zod";
 
+/** Règles de mot de passe, identiques à celles affichées dans l'app. */
+export const passwordSchema = z
+    .string()
+    .min(8, "Le mot de passe doit contenir au moins 8 caractères")
+    .max(200, "Mot de passe trop long")
+    .regex(/[a-z]/, "Le mot de passe doit contenir au moins une minuscule")
+    .regex(/[A-Z]/, "Le mot de passe doit contenir au moins une majuscule")
+    .regex(/[0-9]/, "Le mot de passe doit contenir au moins un chiffre");
+
 export const registerUserSchema = z.object({
     pseudo: z.string().min(3, "Doit contenir au moins 3 caractères"),
     mail: z.string().email("Email invalide"),
@@ -91,7 +100,7 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
 export const resetPasswordSchema = z.object({
   token: z.string().min(1, "Token requis"),
-  newPassword: z.string().min(8, "8 caractères minimum"),
+  newPassword: passwordSchema,
 });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 

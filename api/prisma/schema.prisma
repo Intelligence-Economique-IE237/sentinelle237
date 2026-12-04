@@ -32,6 +32,8 @@ model User {
   totp_enabled                    Boolean   @default(false)
   token_reset_password            String?
   token_reset_password_expiration DateTime?
+  // Dernière réinitialisation du mot de passe : les sessions ouvertes avant sont refusées
+  password_changed_at             DateTime?
   offre                           Offre     @default(community)
   // Parcours d'accueil et visite guidée (null = pas encore fait)
   onboarding_termine_at           DateTime?
