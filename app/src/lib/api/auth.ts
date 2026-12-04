@@ -68,3 +68,15 @@ export async function logoutUser() {
   setAccessToken(null)
 }
 
+
+/** Demande un lien de réinitialisation (réponse identique que le compte existe ou non). */
+export async function requestPasswordReset(mail: string): Promise<MessageResponse> {
+  const { data } = await apiClient.post<MessageResponse>("/auth/forgot-password", { mail })
+  return data
+}
+
+/** Choisit un nouveau mot de passe avec le jeton reçu par e-mail. */
+export async function resetPassword(token: string, newPassword: string): Promise<MessageResponse> {
+  const { data } = await apiClient.post<MessageResponse>("/auth/reset-password", { token, newPassword })
+  return data
+}

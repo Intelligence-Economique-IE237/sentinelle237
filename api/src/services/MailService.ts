@@ -188,7 +188,7 @@ export class MailService {
     html,
   });
 }
-    async sendResetPasswordEmail(to: string, pseudo: string, rawToken: string) {
+    async sendResetPasswordEmail(to: string, pseudo: string, rawToken: string, hours = 1) {
   const lien = `${APP_URL}/reset-password?token=${rawToken}`; // route FRONTEND, pas backend
 
   const html = `<!DOCTYPE html>
@@ -210,7 +210,7 @@ export class MailService {
               <hr style="border:none;border-top:1px solid #E5E7EB;margin:0 0 24px 0;">
               <p style="margin:0 0 28px 0;font-size:15px;line-height:1.65;color:#6B7280;">
                 Bonjour ${pseudo}, une demande de réinitialisation de mot de passe a été faite pour ton compte.
-                Ce lien expire dans <strong style="color:#374151;">1 heure</strong>.
+                Ce lien expire dans <strong style="color:#374151;">${hours > 1 ? `${hours} heures` : "1 heure"}</strong>.
               </p>
               <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
                 <tr><td style="border-radius:100px;background:#6C6FF5;">

@@ -19,9 +19,10 @@ async function redirectAfterLogin(navigate: ReturnType<typeof useNavigate>) {
 
 type VerificationMessage = { type: "success" | "error"; text: string }
 
-// Retour de vérification d'email (?verified=1 ou ?verified=0&erreur=…)
+// Retour de vérification d'email (?verified=1 ou ?verified=0&erreur=…) ou de réinitialisation (?reset=1)
 function readVerificationMessage(): VerificationMessage | null {
   const params = new URLSearchParams(window.location.search)
+  if (params.get("reset") === "1") return { type: "success", text: "Ton mot de passe a été modifié. Connecte-toi avec le nouveau." }
   const verified = params.get("verified")
   if (verified === "1") return { type: "success", text: "Ton compte est activé, tu peux te connecter." }
   if (verified === "0") {
@@ -48,7 +49,8 @@ export default function Login() {
 
   const [verificationMessage] = useState(readVerificationMessage)
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("verified")) {
+    const params = new URLSearchParams(window.location.search)
+    if (params.has("verified") || params.has("reset")) {
       window.history.replaceState({}, "", window.location.pathname)
     }
   }, [])
@@ -178,7 +180,14 @@ export default function Login() {
           />
           <MFieldError>{errors.password}</MFieldError>
         </MField>
-        <MButton type="submit" disabled={loading} className="mt-2 w-full rounded-[12px]">
+        <Link
+          to="/mot-de-passe-oublie"
+          state={{ mail: values.mail.trim() }}
+          className="-mt-1 self-end text-[13px] font-semibold text-m-ink hover:opacity-70"
+        >
+          Mot de passe oublié ?
+        </Link>
+        <MButton type="submit" disabled={loading} className="mt-1 w-full rounded-[12px]">
           {loading ? "Connexion…" : "Se connecter"}
         </MButton>
         <p className="mt-6 text-center text-[13px] text-m-soft">
