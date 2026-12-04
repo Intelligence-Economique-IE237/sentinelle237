@@ -1,23 +1,25 @@
 import { useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { ArrowUpRight, Brain, LayoutDashboard, Rss, Tag, Users } from "lucide-react"
+import { ArrowUpRight, Brain, LayoutDashboard, Rss, Sparkles, Tag, Users } from "lucide-react"
 import { AdminOverviewTab } from "@/components/AdminOverviewTab"
 import { AdminUsersTab } from "@/components/AdminUsersTab"
 import { AdminFluxTab } from "@/components/AdminFluxTab"
 import { AdminCategoriesTab } from "@/components/AdminCategoriesTab"
 import { AdminMLTab } from "@/components/AdminMLTab"
+import { AdminRecoTab } from "@/components/AdminRecoTab"
 import { MAvatar, MDock, MIconButton, MSegmented } from "@/components/mira/mira"
 import { useAuth } from "@/context/AuthContext"
 import { useScrollReveal } from "@/hooks/useScrollReveal"
 import { ThemeToggle } from "@/components/app/ThemeToggle"
 
-export type AdminView = "overview" | "users" | "flux" | "categories" | "ml"
+export type AdminView = "overview" | "users" | "flux" | "categories" | "reco" | "ml"
 
 const NAV_ITEMS: { view: AdminView; label: string; short: string; icon: typeof LayoutDashboard }[] = [
   { view: "overview", label: "Vue d'ensemble", short: "Aperçu", icon: LayoutDashboard },
   { view: "users", label: "Utilisateurs", short: "Comptes", icon: Users },
   { view: "flux", label: "Flux", short: "Flux", icon: Rss },
   { view: "categories", label: "Catégories", short: "Catégories", icon: Tag },
+  { view: "reco", label: "Recommandation", short: "Reco", icon: Sparkles },
   { view: "ml", label: "Modèle ML", short: "ML", icon: Brain },
 ]
 
@@ -71,6 +73,7 @@ export default function Admin() {
           {selected === "users" && <AdminUsersTab />}
           {selected === "flux" && <AdminFluxTab />}
           {selected === "categories" && <AdminCategoriesTab />}
+          {selected === "reco" && <AdminRecoTab />}
           {selected === "ml" && <AdminMLTab />}
         </main>
       </div>

@@ -1,4 +1,4 @@
-import type { ReactionArticle } from "@/lib/api/types"
+import type { ReactionArticle, RecoInfo } from "@/lib/api/types"
 // Types et utilitaires de date partagés par l’affichage des articles.
 
 /** Forme d'article unifiée pour l'affichage, quelle que soit la source. */
@@ -17,6 +17,8 @@ export interface DisplayArticle {
   savedForLater: boolean
   annotation: string | null
   reaction: ReactionArticle | null
+  /** Présent dans le fil « Pour toi » : raison de la recommandation, découverte ou non. */
+  reco?: RecoInfo | null
 }
 
 /* ------------------------------------------------------------------ */

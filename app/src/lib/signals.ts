@@ -1,4 +1,5 @@
 import { sendArticleSignals, type ArticleSignal } from "@/lib/api/articles"
+import { classementFor } from "@/lib/recoContext"
 
 /**
  * File d'attente des signaux de lecture implicites (ouverture, temps de lecture, article passé, partage).
@@ -22,7 +23,7 @@ function flush() {
 }
 
 export function trackSignal(signal: ArticleSignal) {
-  queue.push(signal)
+  queue.push({ ...signal, classement: signal.classement ?? classementFor(signal.article_id) })
   if (queue.length >= 20) return flush()
   if (!timer) timer = setTimeout(flush, 8000)
 }

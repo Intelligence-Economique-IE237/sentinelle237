@@ -1,5 +1,6 @@
 import { apiClient } from "./client"
 import type { ReactionArticle, ArticleDetail, ArticleFavori, PaginatedResponse, ArticleAnnote, Pagination } from "./types"
+import { classementFor, type Classement } from "@/lib/recoContext"
 
 const DEFAULT_PAGINATION = (page?: number, limit?: number, count = 0): Pagination => ({
   total: count,
@@ -51,7 +52,7 @@ export async function updateArticleReaction(
   reaction: ReactionArticle | null,
   source?: SignalSource
 ): Promise<void> {
-  await apiClient.patch(`/articles/${id_article}/reaction`, { reaction, source })
+  await apiClient.patch(`/articles/${id_article}/reaction`, { reaction, source, classement: classementFor(id_article) })
 }
 
 export type SignalSource = "fil" | "defilement" | "lecture"
@@ -60,6 +61,7 @@ export interface ArticleSignal {
   type: "ouverture" | "lecture" | "passe" | "partage"
   duree_ms?: number
   source?: SignalSource
+  classement?: Classement
 }
 
 export async function sendArticleSignals(signaux: ArticleSignal[]): Promise<void> {

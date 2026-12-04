@@ -23,8 +23,11 @@ export default class ArticleService {
         const article = await this.articleRepository.getById(id_article);
         if (!article) throw new HttpException(404, "Article introuvable");
 
+        // Accessible si le flux est suivi, ou s'il fait partie du catalogue public (découvertes « Pour toi »)
         const subscribed = await this.userFluxRepository.exists(userId, article.flux_id);
-        if (!subscribed) throw new HttpException(404, "Article introuvable");
+        if (!subscribed && !(await this.articleRepository.isFromCatalogue(id_article))) {
+            throw new HttpException(404, "Article introuvable");
+        }
 
         return article;
     }
@@ -53,12 +56,13 @@ export default class ArticleService {
                 type: "reaction",
                 valeur: input.reaction ?? "retiree",
                 source: input.source ?? null,
+                classement: input.classement ?? null,
             },
         ]);
         return interaction;
     }
 
-    /** Enregistre un lot de signaux implicites ; ignore les articles hors des flux suivis. */
+    /** Enregistre un lot de signaux implicites ; ignore les articles hors des flux suivis et du catalogue. */
     async addSignaux(userId: string, input: SignauxInput) {
         const ids = [...new Set(input.signaux.map((s) => s.article_id))];
         const allowed = new Set(await this.articleInteractionRepository.filterAccessibleArticleIds(userId, ids));
@@ -70,6 +74,7 @@ export default class ArticleService {
                 type: s.type,
                 duree_ms: s.duree_ms ?? null,
                 source: s.source ?? null,
+                classement: s.classement ?? null,
             }));
         const { count } = await this.articleInteractionRepository.createSignals(rows);
         return { enregistres: count };

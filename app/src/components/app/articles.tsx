@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Ban, Bookmark, Clapperboard, Eye, EyeOff, ExternalLink, Heart, Lightbulb, MoreVertical, PenLine, Rss, Share2 } from "lucide-react"
-import { MMenu, MMenuContent, MMenuItem, MMenuTrigger } from "@/components/mira/menu"
+import { Ban, Bookmark, Clapperboard, Compass, Eye, EyeOff, ExternalLink, Heart, Lightbulb, MoreVertical, PenLine, Rss, Share2, Sparkles } from "lucide-react"
+import { MMenu, MMenuContent, MMenuItem, MMenuTrigger, MPopover, MPopoverContent, MPopoverTrigger } from "@/components/mira/menu"
 import { MButton, MSkeleton, MTextarea } from "@/components/mira/mira"
 import { colorFor, initials } from "@/components/mira/mira-styles"
-import type { ReactionArticle } from "@/lib/api/types"
+import type { ReactionArticle, RecoInfo } from "@/lib/api/types"
 import type { SignalSource } from "@/lib/api/articles"
 import { cn } from "@/lib/utils"
 import { groupByDateSection, timeAgo, type DisplayArticle } from "./articleUtils"
@@ -108,6 +108,47 @@ export function ReactionBar({
 }
 
 /* ------------------------------------------------------------------ */
+/* Badge « Pourquoi cet article ? » (fil Pour toi)                     */
+/* ------------------------------------------------------------------ */
+export function RecoBadge({ reco, className }: { reco?: RecoInfo | null; className?: string }) {
+  if (!reco) return null
+  const label = reco.decouverte ? "Découverte" : "Pour toi"
+  const Icon = reco.decouverte ? Compass : Sparkles
+  const texte = reco.decouverte ? reco.raison.texte.replace(/^Découverte · /, "") : reco.raison.texte
+  return (
+    <MPopover>
+      <MPopoverTrigger
+        render={
+          <button
+            type="button"
+            aria-label={`Pourquoi cet article ? ${texte}`}
+            data-tour="reco-badge"
+            onClick={(e) => e.stopPropagation()}
+            className={cn(
+              "inline-flex h-5 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-semibold",
+              reco.decouverte ? "bg-m-orange/15 text-m-orange-text" : "bg-m-name/15 text-m-name",
+              className
+            )}
+          >
+            <Icon className="size-3" /> {label}
+          </button>
+        }
+      />
+      <MPopoverContent align="start" className="w-64">
+        <p className="text-[11px] font-semibold tracking-wide text-m-soft uppercase">Pourquoi cet article ?</p>
+        <p className="mt-1.5 text-[14px] leading-snug font-medium text-m-ink">{texte}</p>
+        {reco.decouverte && (
+          <p className="mt-1.5 text-[12px] leading-snug text-m-soft">Une source du catalogue que tu ne suis pas encore.</p>
+        )}
+        <p className="mt-2.5 border-t border-m-line pt-2.5 text-[12px] leading-snug text-m-soft">
+          Réagis avec J’aime, Pertinent ou Pas intéressé : ton fil s’ajuste à chaque réaction.
+        </p>
+      </MPopoverContent>
+    </MPopover>
+  )
+}
+
+/* ------------------------------------------------------------------ */
 /* Carte d'article (modèle « News Hub »)                               */
 /* ------------------------------------------------------------------ */
 
@@ -151,12 +192,13 @@ export function ArticleCard({
           <p className="truncate text-[15px] font-semibold">{article.feedName || "Source"}</p>
           <p className="mt-px flex items-center gap-1.5 text-[12px] text-m-soft">
             {timeAgo(article.publishedAt)}
-            {!article.read && (
+            {!article.read && !article.reco && (
               <>
                 <span aria-hidden>·</span>
                 <span className="font-medium text-m-green">Nouveau</span>
               </>
             )}
+            <RecoBadge reco={article.reco} className="ml-0.5" />
           </p>
         </div>
         <MMenu>

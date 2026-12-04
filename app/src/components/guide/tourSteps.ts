@@ -31,14 +31,14 @@ export const TOUR_STEPS: TourStep[] = [
     action: "click",
     actionLabel: "Clique sur « Aujourd’hui »",
     title: "Ton fil du jour",
-    body: "Les onglets du haut mènent aux grandes rubriques. « Aujourd’hui » réunit les nouveaux articles de tous tes flux, du plus récent au plus ancien.",
+    body: "Les onglets du haut mènent aux grandes rubriques. Dans « Aujourd’hui », l’onglet « Pour toi » classe les articles selon tes goûts et glisse quelques découvertes du catalogue ; les autres onglets restent chronologiques.",
   },
   {
     id: "reactions",
     target: "article-reactions",
     radius: 20,
     title: "Réagis aux articles",
-    body: "J’aime, Pertinent ou Pas intéressé : Sentinelle apprend ce qui compte pour toi et masque ce qui ne t’intéresse pas. Le marque-page met l’article de côté.",
+    body: "J’aime, Pertinent ou Pas intéressé : ton fil « Pour toi » apprend de chaque réaction. Touche le badge « Pour toi » d’un article pour savoir pourquoi il t’est proposé. Le marque-page met l’article de côté.",
   },
   {
     id: "defilement",
