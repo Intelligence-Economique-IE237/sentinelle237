@@ -244,4 +244,54 @@ export class MailService {
     html,
   });
 }
+
+    /* ------------------------- Gabarit V3 (sobre) ------------------------- */
+
+    private v3Layout(titre: string, corps: string) {
+        return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${titre}</title></head>
+<body style="margin:0;padding:32px 16px;background:#F3F3F4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#15151C">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#FFFFFF;border-radius:16px">
+<tr><td style="padding:32px 32px 8px"><p style="margin:0;font-size:17px;font-weight:600;color:#4B4BA4">Sentinelle237</p></td></tr>
+<tr><td style="padding:16px 32px 32px">${corps}</td></tr>
+</table>
+<p style="margin:16px 0 0;font-size:12px;line-height:16px;color:#737377">Think-Do Tank Intelligence Economique 237 · Yaoundé</p>
+</td></tr></table></body></html>`;
+    }
+
+    /** Code à 6 chiffres de l'inscription. */
+    async sendSignupCodeEmail(to: string, code: string, minutes: number) {
+        const corps = `
+<h1 style="margin:0;font-size:22px;line-height:28px;font-weight:600">Ton code de vérification</h1>
+<p style="margin:8px 0 24px;font-size:15px;line-height:20px;color:#505055">Saisis ce code dans Sentinelle237 pour confirmer ton adresse. Il reste valable ${minutes} minutes.</p>
+<p style="margin:0;padding:16px 0;border-radius:12px;background:#E9E9F4;text-align:center;font-size:34px;line-height:41px;font-weight:600;letter-spacing:10px;color:#15151C">${code}</p>
+<p style="margin:24px 0 0;font-size:13px;line-height:18px;color:#737377">Tu n’as pas demandé ce code ? Ignore cet e-mail : aucun compte ne sera créé.</p>`;
+        await this.transporter.sendMail({
+            from: MAIL_FROM,
+            to,
+            subject: `${code} est ton code Sentinelle237`,
+            text: `Ton code de vérification Sentinelle237 : ${code}\nIl reste valable ${minutes} minutes.\nTu n'as pas demandé ce code ? Ignore cet e-mail.`,
+            html: this.v3Layout("Ton code de vérification", corps),
+        });
+    }
+
+    /** Quelqu'un a voulu créer un compte avec une adresse déjà inscrite. */
+    async sendAccountExistsEmail(to: string, pseudo: string) {
+        const lien = `${getFrontendUrl()}/login`;
+        const reset = `${getFrontendUrl()}/mot-de-passe-oublie`;
+        const corps = `
+<h1 style="margin:0;font-size:22px;line-height:28px;font-weight:600">Tu as déjà un compte</h1>
+<p style="margin:8px 0 24px;font-size:15px;line-height:20px;color:#505055">Bonjour ${pseudo}, une inscription a été demandée avec cette adresse, mais un compte Sentinelle237 existe déjà.</p>
+<p style="margin:0 0 12px"><a href="${lien}" style="display:inline-block;padding:14px 28px;border-radius:999px;background:#4B4BA4;color:#FFFFFF;font-size:17px;font-weight:600;text-decoration:none">Se connecter</a></p>
+<p style="margin:0;font-size:15px;line-height:20px"><a href="${reset}" style="color:#4B4BA4;text-decoration:none;font-weight:500">Mot de passe oublié ?</a></p>
+<p style="margin:24px 0 0;font-size:13px;line-height:18px;color:#737377">Ce n’était pas toi ? Tu peux ignorer cet e-mail, ton compte n’a pas changé.</p>`;
+        await this.transporter.sendMail({
+            from: MAIL_FROM,
+            to,
+            subject: "Tu as déjà un compte Sentinelle237",
+            text: `Bonjour ${pseudo}, un compte Sentinelle237 existe déjà avec cette adresse. Connecte-toi : ${lien}`,
+            html: this.v3Layout("Tu as déjà un compte", corps),
+        });
+    }
 }

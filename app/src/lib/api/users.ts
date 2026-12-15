@@ -35,6 +35,19 @@ export async function updateOnboarding(payload: { onboarding?: boolean; tutoriel
   return unwrapUser(data)
 }
 
+/** Envoie la photo de profil (déjà recadrée et compressée par l'app ; le serveur la recompresse). */
+export async function uploadAvatar(photo: Blob): Promise<User> {
+  const form = new FormData()
+  form.append("photo", photo, photo.type === "image/webp" ? "photo.webp" : "photo.jpg")
+  const { data } = await apiClient.post("/users/me/avatar", form, { headers: { "Content-Type": "multipart/form-data" } })
+  return unwrapUser(data)
+}
+
+export async function deleteAvatar(): Promise<User> {
+  const { data } = await apiClient.delete("/users/me/avatar")
+  return unwrapUser(data)
+}
+
 export async function deleteMe(): Promise<void> {
   await apiClient.delete("/users/me")
 }

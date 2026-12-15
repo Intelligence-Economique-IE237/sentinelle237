@@ -26,6 +26,39 @@ export async function getPourToiPage(params: { page: number; limit: number }): P
   }
 }
 
+export type CategorieArticle =
+  | "politique" | "economie" | "societe" | "securite" | "sport" | "sante" | "technologie" | "environnement" | "culture" | "international"
+
+export const CATEGORIES_ARTICLE: Record<CategorieArticle, string> = {
+  politique: "Politique",
+  economie: "Économie",
+  societe: "Société",
+  securite: "Sécurité",
+  sport: "Sport",
+  sante: "Santé",
+  technologie: "Technologie",
+  environnement: "Environnement",
+  culture: "Culture",
+  international: "International",
+}
+
+export type TendanceArticle = PourToiArticle & { lecteurs: number }
+
+/** Tendances : articles qui font le plus réagir ces derniers jours (option : une catégorie). */
+export async function getTendancesPage(params: { page: number; limit: number; categorie?: CategorieArticle }) {
+  const { data } = await apiClient.get<{
+    articles: TendanceArticle[]
+    pagination: { total: number; totalPages: number }
+  }>("/recommandations/tendances", { params })
+  return { data: data.articles ?? [], total: data.pagination?.total ?? 0, totalPages: data.pagination?.totalPages ?? 1 }
+}
+
+/** Sujets les plus couverts sur 7 jours. */
+export async function getSujets(): Promise<{ categorie: CategorieArticle; total: number }[]> {
+  const { data } = await apiClient.get<{ sujets: { categorie: CategorieArticle; total: number }[] }>("/recommandations/sujets")
+  return data.sujets ?? []
+}
+
 export async function resetRecoPreferences(): Promise<void> {
   await apiClient.post("/recommandations/reinitialiser")
 }

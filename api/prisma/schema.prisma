@@ -23,7 +23,12 @@ model User {
   password                        String
   role                            Role      @default(veilleur)
   pays                            String
+  region                          String?
   ville                           String
+  // Photo de profil : WebP 384 px recompressé par le serveur, en data URL (≈ 20 Ko)
+  avatar                          String?
+  fonction                        String?
+  organisation                    String?
   verified                        Boolean   @default(false)
   activated                       Boolean   @default(true)
   token_verification              String?
@@ -109,6 +114,10 @@ model Flux {
   logo            String?
   type            FluxType       @default(rss)
   zone            Zone?
+  // Couverture géographique du média (suggestions de l'accueil : ville, puis région, puis pays)
+  pays            String?
+  region          String?
+  ville           String?
   categorie_id    String?
   categorie       CategorieFlux? @relation(fields: [categorie_id], references: [id_categorie])
   is_suggestion   Boolean        @default(false)
@@ -447,4 +456,15 @@ model RevueDePresse {
   createdAt      DateTime  @default(now())
 
   @@map("revues_de_presse")
+}
+
+/// Code à 6 chiffres envoyé à l'inscription (avant la création du compte)
+model SignupCode {
+  mail       String   @id
+  code_hash  String
+  expires_at DateTime
+  attempts   Int      @default(0)
+  sent_at    DateTime @default(now())
+
+  @@map("signup_codes")
 }

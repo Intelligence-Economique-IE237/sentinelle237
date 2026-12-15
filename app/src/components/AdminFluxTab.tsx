@@ -50,6 +50,7 @@ export function AdminFluxTab() {
   const [page, setPage] = useState(1)
   const [importOpen, setImportOpen] = useState(false)
   const [logoFor, setLogoFor] = useState<AdminFluxItem | null>(null)
+  const [couvertureFor, setCouvertureFor] = useState<AdminFluxItem | null>(null)
 
   const {
     data: result,
@@ -96,6 +97,7 @@ export function AdminFluxTab() {
                 <th className={TH}>Type</th>
                 <th className={cn(TH, "hidden sm:table-cell")}>Zone</th>
                 <th className={cn(TH, "hidden sm:table-cell")}>Catégorie</th>
+                <th className={cn(TH, "hidden md:table-cell")}>Couverture</th>
                 <th className={cn(TH, "hidden md:table-cell")}>Dernière collecte</th>
                 <th className={cn(TH, "hidden lg:table-cell")}>Créé par</th>
               </tr>
@@ -105,14 +107,14 @@ export function AdminFluxTab() {
                 items.length === 0 &&
                 Array.from({ length: 6 }, (_, i) => (
                   <tr key={i}>
-                    <td colSpan={6} className="px-3 py-1.5">
+                    <td colSpan={7} className="px-3 py-1.5">
                       <MSkeleton className="h-12 rounded-2xl" />
                     </td>
                   </tr>
                 ))}
               {!loading && items.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-14 text-center text-sm text-m-muted">
+                  <td colSpan={7} className="py-14 text-center text-sm text-m-muted">
                     Aucun flux
                   </td>
                 </tr>
@@ -162,6 +164,18 @@ export function AdminFluxTab() {
                     <CategorieSelect item={item} categories={categories} onUpdated={refresh} />
                   </td>
                   <td className={cn(TD, "hidden md:table-cell")}>
+                    <button
+                      type="button"
+                      onClick={() => setCouvertureFor(item)}
+                      aria-label={`Couverture géographique de ${item.nom}`}
+                      className="min-h-11 max-w-[24ch] cursor-pointer truncate text-left text-[13px] text-m-strong underline-offset-4 hover:underline"
+                    >
+                      {[item.ville, item.region, item.pays].filter(Boolean).join(" · ") || (
+                        <span className="text-m-muted">À renseigner</span>
+                      )}
+                    </button>
+                  </td>
+                  <td className={cn(TD, "hidden md:table-cell")}>
                     <span className="flex items-center gap-2 font-mono text-[12px] text-m-strong">
                       <MDot className={freshnessDot(item.last_crawled_at)} />
                       {formatDate(item.last_crawled_at)}
@@ -186,6 +200,7 @@ export function AdminFluxTab() {
 
       <ImportOpmlDialog open={importOpen} onOpenChange={setImportOpen} onImported={refresh} />
       <LogoDialog flux={logoFor} onClose={() => setLogoFor(null)} onSaved={refresh} />
+      <CouvertureDialog flux={couvertureFor} onClose={() => setCouvertureFor(null)} onSaved={refresh} />
     </>
   )
 }
@@ -514,6 +529,65 @@ function LogoDialog({ flux, onClose, onSaved }: { flux: AdminFluxItem | null; on
         />
       </MField>
       {broken && <p className="-mt-3 text-[12px] text-m-orange-text">Cette image ne se charge pas.</p>}
+    </MDialog>
+  )
+}
+
+/** Couverture géographique d'un média : sert aux suggestions de l'accueil (ville, région, pays). */
+function CouvertureDialog({ flux, onClose, onSaved }: { flux: AdminFluxItem | null; onClose: () => void; onSaved: () => void }) {
+  const [pays, setPays] = useState("")
+  const [region, setRegion] = useState("")
+  const [ville, setVille] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [pour, setPour] = useState<string | null>(null)
+
+  if (flux && pour !== flux.id_flux) {
+    setPour(flux.id_flux)
+    setPays(flux.pays ?? "")
+    setRegion(flux.region ?? "")
+    setVille(flux.ville ?? "")
+  }
+
+  async function save() {
+    if (!flux) return
+    setSaving(true)
+    try {
+      await updateFluxAdmin(flux.id_flux, { pays: pays.trim() || null, region: region.trim() || null, ville: ville.trim() || null })
+      onSaved()
+      onClose()
+    } catch (err) {
+      toast.add({ title: "Erreur", description: err instanceof ApiError ? err.message : "Impossible d’enregistrer", type: "error" })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <MDialog
+      open={!!flux}
+      onOpenChange={(open) => !open && onClose()}
+      title="Couverture géographique"
+      description={flux ? `${flux.nom} · laisse vide ce qui ne s’applique pas (un média national n’a pas de ville).` : undefined}
+      footer={
+        <>
+          <MButton variant="white" onClick={onClose}>
+            Annuler
+          </MButton>
+          <MButton onClick={save} disabled={saving}>
+            {saving ? "Enregistrement…" : "Enregistrer"}
+          </MButton>
+        </>
+      }
+    >
+      <MField label="Pays" htmlFor="couv-pays">
+        <MInput id="couv-pays" value={pays} onChange={(e) => setPays(e.target.value)} placeholder="Cameroun" />
+      </MField>
+      <MField label="Région" htmlFor="couv-region">
+        <MInput id="couv-region" value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Littoral" />
+      </MField>
+      <MField label="Ville" htmlFor="couv-ville">
+        <MInput id="couv-ville" value={ville} onChange={(e) => setVille(e.target.value)} placeholder="Douala" />
+      </MField>
     </MDialog>
   )
 }

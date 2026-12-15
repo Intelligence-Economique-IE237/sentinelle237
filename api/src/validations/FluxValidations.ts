@@ -48,10 +48,21 @@ export const updateFluxByAdminSchema = z
     categorie_id: z.string().min(1).nullable().optional(),
     // URL du logo (http/https)
     logo: z.string().url().max(1000).regex(/^https?:\/\//i, "Lien http(s) attendu").optional(),
+    // Couverture géographique du média (null ou "" retire la valeur)
+    pays: z.string().trim().max(80).nullable().optional(),
+    region: z.string().trim().max(80).nullable().optional(),
+    ville: z.string().trim().max(80).nullable().optional(),
   })
-  .refine((d) => d.zone !== undefined || d.categorie_id !== undefined || d.logo !== undefined, {
-    message: "Indique au moins une zone, une catégorie ou un logo",
-  });
+  .refine(
+    (d) =>
+      d.zone !== undefined ||
+      d.categorie_id !== undefined ||
+      d.logo !== undefined ||
+      d.pays !== undefined ||
+      d.region !== undefined ||
+      d.ville !== undefined,
+    { message: "Indique au moins une zone, une catégorie, un logo ou une couverture géographique" }
+  );
 export type UpdateFluxByAdminInput = z.infer<typeof updateFluxByAdminSchema>;
 
 export const epingleSchema = z.object({

@@ -12,12 +12,19 @@ interface RevuesDialogProps {
   onOpenChange: (open: boolean) => void
   dossiers: Dossier[]
   feeds: Flux[]
+  /** Onglet ouvert à l'ouverture (« templates » : gérer les modèles). */
+  initialTab?: "generate" | "templates"
 }
 
 const NONE = "__none__"
 
-export function RevuesDialog({ open, onOpenChange, dossiers, feeds }: RevuesDialogProps) {
-  const [tab, setTab] = useState<"generate" | "templates">("generate")
+export function RevuesDialog({ open, onOpenChange, dossiers, feeds, initialTab = "generate" }: RevuesDialogProps) {
+  const [tab, setTab] = useState<"generate" | "templates">(initialTab)
+  const [ouvertAvant, setOuvertAvant] = useState(open)
+  if (open !== ouvertAvant) {
+    setOuvertAvant(open)
+    if (open) setTab(initialTab)
+  }
   // null = pas encore chargé
   const [templates, setTemplates] = useState<ModeleRevue[] | null>(null)
   const [uploading, setUploading] = useState(false)

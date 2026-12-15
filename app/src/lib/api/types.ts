@@ -7,7 +7,12 @@ export interface User {
   role: string
   offre: string
   pays?: string
+  region?: string | null
   ville?: string
+  /** Photo de profil : WebP 384 px en data URL (null sans photo) */
+  avatar?: string | null
+  fonction?: string | null
+  organisation?: string | null
   totp_enabled: boolean
   /** Parcours d'accueil terminé (null = à faire) */
   onboarding_termine_at?: string | null
@@ -60,6 +65,10 @@ export interface Flux {
   type: FluxType
   categorie_id: string | null
   zone: string | null
+  /** Couverture géographique (suggestions selon la zone de l'utilisateur) */
+  pays?: string | null
+  region?: string | null
+  ville?: string | null
   logo: string | null
   is_suggestion: boolean
   last_crawled_at: string | null
@@ -312,7 +321,10 @@ export interface GenererRevuePayload {
 export interface UpdateMePayload {
   pseudo?: string
   pays?: string
+  region?: string | null
   ville?: string
+  fonction?: string | null
+  organisation?: string | null
   currentPassword?: string
   newPassword?: string
 }
@@ -496,6 +508,9 @@ export interface AdminFluxItem {
   logo: string | null
   type: string
   zone: string
+  pays?: string | null
+  region?: string | null
+  ville?: string | null
   categorie_id: string | null
   is_suggestion: boolean
   last_crawled_at: string | null

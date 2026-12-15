@@ -45,7 +45,14 @@ export async function getAllFluxAdmin(params: AdminFluxListParams = {}): Promise
 
 export async function updateFluxAdmin(
   id: string,
-  payload: { zone?: FluxZone; categorie_id?: string | null; logo?: string }
+  payload: {
+    zone?: FluxZone
+    categorie_id?: string | null
+    logo?: string
+    pays?: string | null
+    region?: string | null
+    ville?: string | null
+  }
 ): Promise<AdminFluxItem> {
   const { data } = await apiClient.patch<{ flux: AdminFluxItem }>(`/flux/admin/${id}`, payload)
   return data.flux

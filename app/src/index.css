@@ -1,121 +1,218 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/outfit";
 
 /* ================================================================== */
-/* Sentinelle237 — V2                                                  */
-/* App et admin partagent le même langage (modèle « Resq.io ») :        */
-/* mode jour par défaut (:root), mode nuit via la classe .v2-dark       */
-/* posée sur <html> (voir lib/theme.ts).                               */
-/* Connexion : blanc / gris, bouton noir (couleurs fixes).             */
+/* Sentinelle237 — V3                                                  */
+/* Trois couleurs : indigo (action), pêche et sarcelle (accents).      */
+/* Chaque teinte existe en /100 /75 /50 /25 /12, mélangée au fond du   */
+/* mode (jour : blanc, nuit : #101016). Pas de dégradé, pas de lueur.  */
+/* Mode nuit : classe .v2-dark sur <html> (voir lib/theme.ts).         */
+/* Typographie : Outfit, échelle calquée sur la hiérarchie iOS.        */
 /* ================================================================== */
 @theme {
-    --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-    --font-display: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-    --font-mono: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
 
-    /* Mode jour */
-    --color-m-bg: #f2f2f5;
-    --color-m-surface: #ffffff;       /* cartes */
-    --color-m-surface-2: #f4f4f7;     /* tuiles internes, champs */
-    --color-m-surface-3: #ebebf0;     /* boutons ronds, pastilles neutres */
-    --color-m-surface-4: #dfdfe5;     /* squelettes, onglet actif */
-    --color-m-panel: #f4f4f7;
-    --color-m-line: rgba(10, 10, 20, 0.08);
-    --color-m-track: #e6e6eb;
-    --color-m-track-mid: #b4b4bc;
-    --color-m-avatar: #f5b82e;
-    --color-m-ring: #d9d9e0;
-    --color-m-ink: #111114;
-    --color-m-ink-soft: #2a2a30;
-    --color-m-strong: #222228;
-    --color-m-body: #45454d;
-    --color-m-soft: #6b6b74;
-    --color-m-muted: #8e8e97;
-    --color-m-shiraz: #3d7bfa;        /* action principale : bleu */
-    --color-m-feature: #3d7bfa;       /* carte mise en avant */
-    --color-m-name: #6f6bc4;          /* prénom atténué du titre d'accueil */
-    --color-m-lime: #e6edfe;          /* état actif doux */
-    --color-m-glow: #3d7bfa;
-    --color-m-verified: #2f7bf5;
-    --color-m-love: #ff4d6d;
-    --color-m-green: #1f9d55;
-    --color-m-lime-soft: #eef2fe;
-    --color-m-lime-mist: #dbe6fe;
-    --color-m-orange: #ff8a4a;
-    --color-m-peach: #fde8ef;
-    --color-m-sand: #fff4d6;
-    --color-m-pink: #e8467c;
-    --color-m-violet: #5b5bf0;
-    --color-m-green-text: #1a7f43;
-    --color-m-orange-text: #c2334f;
+    /* ---- V3 : mode jour ---- */
+    --color-fond: #ffffff;       /* fond des écrans */
+    --color-groupe: #f3f3f4;     /* listes groupées, zones secondaires */
+    --color-champ: #f6f6fa;      /* champs de saisie, boutons ronds */
+    --color-ligne: #e3e3e4;      /* séparateurs, contours */
+    --color-encre: #15151c;      /* texte principal */
+    --color-encre2: #505055;     /* texte secondaire */
+    --color-encre3: #737377;     /* texte tertiaire, icônes inactives */
+    --color-pri: #4b4ba4;        /* indigo /100 */
+    --color-pri75: #7878bb;
+    --color-pri50: #a5a5d2;
+    --color-pri25: #d2d2e8;
+    --color-pri12: #e9e9f4;
+    --color-surpri: #ffffff;     /* texte posé sur l'indigo */
+    --color-peche: #f1b67d;
+    --color-peche25: #fcedde;
+    --color-sarc: #8dbec4;
+    --color-sarc25: #e2eff0;
+    --color-err: #b42318;
+    --color-err12: #fbeae8;
+
+    /* ---- Anciens jetons (écrans V2 en cours de refonte), alignés sur la V3 ---- */
+    --color-m-bg: #f3f3f4;
+    --color-m-surface: #ffffff;
+    --color-m-surface-2: #f6f6fa;
+    --color-m-surface-3: #ededf2;
+    --color-m-surface-4: #e3e3e4;
+    --color-m-panel: #f6f6fa;
+    --color-m-line: #e3e3e4;
+    --color-m-track: #e3e3e4;
+    --color-m-track-mid: #a5a5d2;
+    --color-m-avatar: #f1b67d;
+    --color-m-ring: #d2d2e8;
+    --color-m-ink: #15151c;
+    --color-m-ink-soft: #2c2c34;
+    --color-m-strong: #15151c;
+    --color-m-body: #505055;
+    --color-m-soft: #505055;
+    --color-m-muted: #737377;
+    --color-m-shiraz: #4b4ba4;
+    --color-m-feature: #4b4ba4;
+    --color-m-name: #7878bb;
+    --color-m-lime: #e9e9f4;
+    --color-m-glow: #4b4ba4;
+    --color-m-verified: #4b4ba4;
+    --color-m-love: #b42318;
+    --color-m-green: #2f7d6d;
+    --color-m-lime-soft: #e2eff0;
+    --color-m-lime-mist: #d2d2e8;
+    --color-m-orange: #f1b67d;
+    --color-m-peach: #fcedde;
+    --color-m-sand: #fcedde;
+    --color-m-pink: #b42318;
+    --color-m-violet: #4b4ba4;
+    --color-m-green-text: #2c6a70;
+    --color-m-orange-text: #9a5a1c;
 }
 
-/* Mode nuit : mêmes noms de tokens, autres valeurs */
+/* Mode nuit : mêmes noms, autres valeurs */
 .v2-dark {
-    --color-m-bg: #0e0e10;
-    --color-m-surface: #1b1b1e;
-    --color-m-surface-2: #26262a;
-    --color-m-surface-3: #2e2e33;
-    --color-m-surface-4: #3a3a40;
-    --color-m-panel: #202024;
-    --color-m-line: rgba(255, 255, 255, 0.07);
-    --color-m-track: #2e2e33;
-    --color-m-track-mid: #55555c;
-    --color-m-avatar: #f5b82e;
-    --color-m-ring: #3a3a40;
-    --color-m-ink: #f2f2f4;
-    --color-m-ink-soft: #d8d8dc;
-    --color-m-strong: #e4e4e8;
-    --color-m-body: #c9c9cf;
-    --color-m-soft: #9a9aa2;
-    --color-m-muted: #74747c;
-    --color-m-shiraz: #3d7bfa;
-    --color-m-feature: #3d7bfa;
-    --color-m-name: #a9a6d6;
-    --color-m-lime: #34343a;
-    --color-m-green: #4fd18b;
-    --color-m-lime-soft: #26262a;
-    --color-m-lime-mist: #34343a;
-    --color-m-peach: #3a1f27;
-    --color-m-sand: #3a3322;
-    --color-m-green-text: #5fd69a;
-    --color-m-orange-text: #ff8aa8;
+    --color-fond: #101016;
+    --color-groupe: #1b1b21;
+    --color-champ: #171721;
+    --color-ligne: #2b2b31;
+    --color-encre: #f3f3f7;
+    --color-encre2: #bababf;
+    --color-encre3: #98989c;
+    --color-pri: #9a9aee;
+    --color-pri75: #7878b8;
+    --color-pri50: #555582;
+    --color-pri25: #32324c;
+    --color-pri12: #212130;
+    --color-surpri: #101016;
+    --color-peche: #f1b67d;
+    --color-peche25: #483a30;
+    --color-sarc: #8dbec4;
+    --color-sarc25: #2f3c42;
+    --color-err: #f97066;
+    --color-err12: #3a1f1f;
+
+    --color-m-bg: #101016;
+    --color-m-surface: #1b1b21;
+    --color-m-surface-2: #171721;
+    --color-m-surface-3: #24242b;
+    --color-m-surface-4: #2b2b31;
+    --color-m-panel: #171721;
+    --color-m-line: #2b2b31;
+    --color-m-track: #2b2b31;
+    --color-m-track-mid: #555582;
+    --color-m-ring: #32324c;
+    --color-m-ink: #f3f3f7;
+    --color-m-ink-soft: #dcdce2;
+    --color-m-strong: #f3f3f7;
+    --color-m-body: #bababf;
+    --color-m-soft: #bababf;
+    --color-m-muted: #98989c;
+    --color-m-shiraz: #9a9aee;
+    --color-m-feature: #9a9aee;
+    --color-m-name: #7878b8;
+    --color-m-lime: #212130;
+    --color-m-glow: #9a9aee;
+    --color-m-verified: #9a9aee;
+    --color-m-love: #f97066;
+    --color-m-green: #8dbec4;
+    --color-m-lime-soft: #2f3c42;
+    --color-m-lime-mist: #32324c;
+    --color-m-peach: #483a30;
+    --color-m-sand: #483a30;
+    --color-m-green-text: #8dbec4;
+    --color-m-orange-text: #f1b67d;
     color-scheme: dark;
 }
 
-/* Écrans de connexion : toujours clairs, bouton principal noir (modèle « Welcome back »),
-   même quand l'app est en mode nuit */
-.v2-auth {
-    --color-m-bg: #ffffff;
-    --color-m-surface: #ffffff;
-    --color-m-surface-2: #f4f4f7;
-    --color-m-surface-3: #ebebf0;
-    --color-m-surface-4: #dfdfe5;
-    --color-m-line: #e2e2e6;
-    --color-m-ring: #d9d9e0;
-    --color-m-ink: #0a0a0a;
-    --color-m-strong: #222228;
-    --color-m-body: #45454d;
-    --color-m-soft: #6b6b72;
-    --color-m-muted: #8e8e97;
-    --color-m-shiraz: #0a0a0a;
-    --color-m-lime-soft: #eef6ef;
-    --color-m-green-text: #2e7d46;
-    --color-m-peach: #fdecec;
-    --color-m-orange-text: #c24141;
-    --m-card-shadow: 0 0 0 1px rgba(10, 10, 20, 0.06), 0 1px 2px rgba(10, 10, 20, 0.04);
-    color-scheme: light;
-    color: #0a0a0a;
+/* Échelle typographique (Apple HIG, en Outfit) */
+@utility ty-lt {
+    font-size: calc(34px * var(--ts, 1));
+    line-height: calc(41px * var(--ts, 1));
+    font-weight: min(900, calc(600 + var(--gras, 0)));
+    letter-spacing: -0.01em;
+}
+@utility ty-t1 {
+    font-size: calc(28px * var(--ts, 1));
+    line-height: calc(34px * var(--ts, 1));
+    font-weight: min(900, calc(600 + var(--gras, 0)));
+}
+@utility ty-t2 {
+    font-size: calc(22px * var(--ts, 1));
+    line-height: calc(28px * var(--ts, 1));
+    font-weight: min(900, calc(600 + var(--gras, 0)));
+}
+@utility ty-t3 {
+    font-size: calc(20px * var(--ts, 1));
+    line-height: calc(25px * var(--ts, 1));
+    font-weight: min(900, calc(600 + var(--gras, 0)));
+}
+@utility ty-hl {
+    font-size: calc(17px * var(--ts, 1));
+    line-height: calc(22px * var(--ts, 1));
+    font-weight: min(900, calc(600 + var(--gras, 0)));
+}
+@utility ty-body {
+    font-size: calc(17px * var(--ts, 1));
+    line-height: calc(22px * var(--ts, 1));
+    font-weight: min(900, calc(400 + var(--gras, 0)));
+}
+@utility ty-call {
+    font-size: calc(16px * var(--ts, 1));
+    line-height: calc(21px * var(--ts, 1));
+    font-weight: min(900, calc(400 + var(--gras, 0)));
+}
+@utility ty-sub {
+    font-size: calc(15px * var(--ts, 1));
+    line-height: calc(20px * var(--ts, 1));
+    font-weight: min(900, calc(400 + var(--gras, 0)));
+}
+@utility ty-foot {
+    font-size: calc(13px * var(--ts, 1));
+    line-height: calc(18px * var(--ts, 1));
+    font-weight: min(900, calc(400 + var(--gras, 0)));
+}
+@utility ty-cap {
+    font-size: calc(12px * var(--ts, 1));
+    line-height: calc(16px * var(--ts, 1));
+    font-weight: min(900, calc(500 + var(--gras, 0)));
 }
 
-/* Ombres de cartes, selon le thème */
+/* Accessibilité (réglages de l'app, lib/accessibilite.ts) */
+.a11y-gras {
+    --gras: 150;
+}
+.a11y-contraste {
+    --color-encre2: #2c2c33;
+    --color-encre3: #45454c;
+    --color-ligne: #a9a9b1;
+    --color-pri: #3a3a8c;
+}
+.v2-dark.a11y-contraste {
+    --color-encre2: #e2e2e7;
+    --color-encre3: #c6c6cc;
+    --color-ligne: #5a5a63;
+    --color-pri: #b4b4f5;
+}
+.a11y-calme *,
+.a11y-calme *::before,
+.a11y-calme *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}
+
+/* Ombres : réduites à un filet (pas d'effet de lueur) */
 :root {
-  --m-card-shadow: 0 0 0 1px rgba(10, 10, 20, 0.06), 0 1px 2px rgba(10, 10, 20, 0.04);
-  --m-float-shadow: 0 0 0 1px rgba(10, 10, 20, 0.06), 0 14px 34px rgba(10, 10, 20, 0.14);
+  --m-card-shadow: 0 0 0 1px var(--color-ligne);
+  --m-float-shadow: 0 0 0 1px var(--color-ligne), 0 8px 24px rgba(21, 21, 28, 0.1);
 }
 .v2-dark {
-  --m-card-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-  --m-float-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --m-card-shadow: 0 0 0 1px var(--color-ligne);
+  --m-float-shadow: 0 0 0 1px var(--color-ligne), 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
 @layer base {
@@ -135,8 +232,8 @@
     }
   }
   body {
-    background-color: var(--color-m-bg);
-    color: var(--color-m-ink);
+    background-color: var(--color-fond);
+    color: var(--color-encre);
     -webkit-font-smoothing: antialiased;
   }
   h1,
@@ -145,24 +242,18 @@
   h4,
   .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
   }
   .font-mono {
     font-variant-numeric: tabular-nums;
   }
   ::selection {
-    background-color: var(--color-m-lime-mist);
-    color: var(--color-m-ink);
+    background-color: var(--color-pri25);
+    color: var(--color-encre);
   }
   :focus-visible {
-    outline-color: var(--color-m-ink);
+    outline: 2px solid var(--color-pri);
+    outline-offset: 2px;
   }
-}
-
-/* Panneau gris à fines rayures verticales de l'écran de connexion */
-.v2-lines {
-  background-color: #f6f6f7;
-  background-image: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.035) 0 1px, transparent 1px 7px);
 }
 
 /* Pastilles hachurées de l'admin */

@@ -1,5 +1,8 @@
 import { Routes, Route } from 'react-router-dom'
 import Login from './pages/Login'
+import Bienvenue from './pages/Bienvenue'
+import Profil from './pages/Profil'
+import Cauri from './pages/Cauri'
 import SignUp from './pages/SignUp'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
@@ -28,15 +31,40 @@ function App() {
                         </ProtectedRoute>
                     }
                 />
+                <Route path="/bienvenue" element={<Bienvenue />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/signup" element={<SignUp />} />
                 <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route
+                    path="/cauri"
+                    element={
+                        <ProtectedRoute>
+                            <Cauri />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/profil/*"
+                    element={
+                        <ProtectedRoute>
+                            <Profil />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
                     path="/account"
                     element={
                         <ProtectedRoute>
                             <Account />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/explorer"
+                    element={
+                        <ProtectedRoute>
+                            <Dashboard />
                         </ProtectedRoute>
                     }
                 />

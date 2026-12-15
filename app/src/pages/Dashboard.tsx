@@ -23,9 +23,11 @@ import { LinkToDossierDialog } from "@/components/LinkToDossierDialog"
 import { RevuesDialog } from "@/components/RevuesDialog"
 import { useAuth } from "@/context/AuthContext"
 import { MainLayout } from "@/components/app/MainLayout"
-import { ArticleGrid, FilterChips, type ArticleHandlers } from "@/components/app/articles"
+import { ArticleGrid, type ArticleHandlers } from "@/components/app/articles"
 import { ArticleReader } from "@/components/app/ArticleReader"
 import { VerticalScroller } from "@/components/app/VerticalScroller"
+import { AccueilV3 } from "@/components/v3/Accueil"
+import { ExplorerV3 } from "@/components/v3/Explorer"
 import { trackSignal } from "@/lib/signals"
 import { isToday, type DisplayArticle } from "@/components/app/articleUtils"
 import { VIEW_META, type SelectedView } from "@/components/app/navigation"
@@ -52,7 +54,7 @@ import {
   updateAlerte,
 } from "@/lib/api/alerts"
 import { ApiError } from "@/lib/api/client"
-import { getCategoriesFlux, getFluxArticles, getFluxArticlesPage, getMyFluxes } from "@/lib/api/feeds"
+import { getFluxArticles, getFluxArticlesPage, getMyFluxes } from "@/lib/api/feeds"
 import { getPourToiPage } from "@/lib/api/reco"
 import { setRecoContext } from "@/lib/recoContext"
 import {
@@ -70,7 +72,6 @@ import {
 import type {
   Alerte,
   AlerteResultat,
-  CategorieFlux,
   ArticleAnnote,
   ArticleFavori,
   Dossier,
@@ -156,13 +157,21 @@ export default function Dashboard() {
   const [openNoteId, setOpenNoteId] = useState<string | null>(null)
   const [revuesDialogOpen, setRevuesDialogOpen] = useState(false)
 
-  const selectView = useCallback((view: SelectedView) => {
-    setSelected(view)
-    window.scrollTo({ top: 0, behavior: "smooth" })
-  }, [])
+  const surExplorer = location.pathname.startsWith("/explorer")
+  const selectView = useCallback(
+    (view: SelectedView) => {
+      if (surExplorer) {
+        navigate("/", { state: { view } })
+        return
+      }
+      setSelected(view)
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    },
+    [surExplorer, navigate]
+  )
 
   // --- Flux suivis, mis en cache (2 min) ---
-  const { data: feedsData } = useCachedFetch<Flux[]>("feeds", getMyFluxes, 2 * 60 * 1000, [], 2 * 60 * 1000)
+  const { data: feedsData, refresh: refreshFeeds } = useCachedFetch<Flux[]>("feeds", getMyFluxes, 2 * 60 * 1000, [], 2 * 60 * 1000)
   const feeds = useMemo(() => feedsData ?? [], [feedsData])
 
   // --- Articles agrégés de tous les flux — utilisés pour « Aujourd'hui » ---
@@ -271,25 +280,14 @@ export default function Dashboard() {
     () => sortedDesc(allArticles.filter((a) => isToday(a.publishedAt))).map(enrich),
     [allArticles, enrich]
   )
-  // Filtre par catégorie de flux (pastilles « Pour toi / Économie / … »)
-  const { data: categoriesData } = useCachedFetch<CategorieFlux[]>("categories-flux", getCategoriesFlux, 30 * 60 * 1000)
-  const [categoryFilter, setCategoryFilter] = useState<string>("all")
-  const categoryChips = useMemo(() => {
-    const used = new Set(feeds.map((f) => f.categorie_id).filter(Boolean) as string[])
-    return [
-      { value: "all", label: "Pour toi" },
-      ...(categoriesData ?? []).filter((c) => used.has(c.id_categorie)).map((c) => ({ value: c.id_categorie, label: c.libelle })),
-    ]
-  }, [feeds, categoriesData])
-  const feedCategory = useMemo(() => new Map(feeds.map((f) => [f.id_flux, f.categorie_id ?? ""])), [feeds])
-  const todayFiltered = useMemo(
-    () => (categoryFilter === "all" ? todayArticles : todayArticles.filter((a) => feedCategory.get(a.feedId) === categoryFilter)),
-    [todayArticles, categoryFilter, feedCategory]
-  )
-  const todayReveal = useRevealCount(todayFiltered.length, STEP, "today")
+  const todayFiltered = todayArticles
+
+  // « Suivis » (accueil V3) : tous les articles des flux suivis, du plus récent au plus ancien
+  const suivisArticles = useMemo(() => sortedDesc(allArticles).map(enrich), [allArticles, enrich])
+  const suivisReveal = useRevealCount(suivisArticles.length, STEP, "suivis")
 
   // --- « Pour toi » : fil classé par le modèle de recommandation (repli chronologique côté API) ---
-  const pourToiActive = selected.type === "today" && categoryFilter === "all"
+  const pourToiActive = selected.type === "today"
   const [pourToiMode, setPourToiMode] = useState<"reco" | "chrono">("reco")
   const pourToi = useServerInfinite<DisplayArticle>(
     "pour-toi",
@@ -695,35 +693,45 @@ export default function Dashboard() {
   )
 
   return (
-    <MainLayout active={selected} onSelectView={selectView} counts={counts}>
-      <MHero title={hero.title} subtitle={hero.subtitle} stats={"stats" in hero ? hero.stats : undefined} />
+    <MainLayout
+      active={selected}
+      onSelectView={selectView}
+      counts={counts}
+      mobileEntete={selected.type === "today" || surExplorer ? "aucun" : undefined}
+    >
+      {surExplorer && <ExplorerV3 user={user} handlers={handlers} enrich={enrich} />}
 
-      {selected.type === "today" && (
-        <ArticleGrid
-          articles={pourToiActive ? pourToiArticles : todayFiltered.slice(0, todayReveal.visible)}
+      {!surExplorer && selected.type !== "today" && (
+        <MHero title={hero.title} subtitle={hero.subtitle} stats={"stats" in hero ? hero.stats : undefined} />
+      )}
+
+      {!surExplorer && selected.type === "today" && (
+        <AccueilV3
+          user={user}
+          feeds={feeds}
           handlers={handlers}
-          loading={pourToiActive ? pourToi.initialLoading : allArticlesLoading && !allArticlesData}
-          hasMore={pourToiActive ? pourToi.hasMore : todayReveal.hasMore}
-          onReveal={pourToiActive ? pourToi.loadMore : todayReveal.revealMore}
-          step={STEP}
-          deck
+          enrich={enrich}
+          pourToi={{
+            items: pourToiArticles,
+            loading: pourToi.loading,
+            hasMore: pourToi.hasMore,
+            loadMore: pourToi.loadMore,
+          }}
+          suivis={{
+            items: suivisArticles.slice(0, suivisReveal.visible),
+            loading: allArticlesLoading && !allArticlesData,
+            hasMore: suivisReveal.hasMore,
+            loadMore: suivisReveal.revealMore,
+          }}
           onOpenScroller={() => navigate({ search: "?mode=defilement" })}
-          toolbar={
-            categoryChips.length > 1 ? (
-              <FilterChips value={categoryFilter} onChange={setCategoryFilter} items={categoryChips} />
-            ) : undefined
-          }
-          empty={emptyState(
-            feeds.length === 0
-              ? "Tu ne suis encore aucun flux. Ajoute une source avec le bouton + de la barre latérale."
-              : pourToiActive
-                ? "Aucun article récent dans tes flux pour l’instant."
-                : "Aucun article publié aujourd’hui pour l’instant dans tes flux."
-          )}
+          onSelectFeed={(f) => selectView({ type: "feed", feedId: f.id_flux, feedName: f.nom })}
+          onAlertes={() => selectView({ type: "alertes" })}
+          onFeedsChanged={refreshFeeds}
+          nbAlertes={alertes.length}
         />
       )}
 
-      {selected.type === "feed" && (
+      {!surExplorer && selected.type === "feed" && (
         <ArticleGrid
           articles={feedArticles}
           handlers={handlers}
@@ -736,7 +744,7 @@ export default function Dashboard() {
         />
       )}
 
-      {selected.type === "later" && (
+      {!surExplorer && selected.type === "later" && (
         <ArticleGrid
           articles={favorisArticles}
           handlers={handlers}
@@ -748,7 +756,7 @@ export default function Dashboard() {
         />
       )}
 
-      {selected.type === "annotated" && (
+      {!surExplorer && selected.type === "annotated" && (
         <ArticleGrid
           articles={annotesArticles}
           handlers={handlers}
@@ -760,9 +768,9 @@ export default function Dashboard() {
         />
       )}
 
-      {selected.type === "marches" && <MarchesView />}
+      {!surExplorer && selected.type === "marches" && <MarchesView />}
 
-      {selected.type === "alertes" && (
+      {!surExplorer && selected.type === "alertes" && (
         <MCard>
           <MCardHeader
             title="Mes alertes"
@@ -804,7 +812,7 @@ export default function Dashboard() {
         </MCard>
       )}
 
-      {selected.type === "dossiers" &&
+      {!surExplorer && selected.type === "dossiers" &&
         (viewingDossier ? (
           <MCard>
             <MCardHeader

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Ban, Bookmark, Heart, Lightbulb, Share2, X } from "lucide-react"
-import { MIconButton } from "@/components/mira/mira"
 import { trackSignal } from "@/lib/signals"
+import { useAccessibilite } from "@/lib/accessibilite"
+import { PastilleSource } from "@/components/v3/articles"
 import type { ReactionArticle } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
-import { RecoBadge, SourceAvatar, type ArticleHandlers } from "./articles"
+import { type ArticleHandlers } from "./articles"
 import { timeAgo, type DisplayArticle } from "./articleUtils"
 
 /** En dessous de ce temps, on considère que l'article a été « passé ». */
@@ -80,6 +81,17 @@ export function VerticalScroller({
   // Fermeture : on enregistre le dernier article vu
   useEffect(() => () => closeSlide(), [closeSlide])
 
+  // Réglage d'accessibilité « Avancer seul » : article suivant toutes les 10 secondes
+  const { avanceAuto } = useAccessibilite()
+  useEffect(() => {
+    if (!avanceAuto || index >= articles.length - 1) return
+    const t = window.setTimeout(() => {
+      const root = scrollRef.current
+      if (root) root.scrollBy({ top: root.clientHeight, behavior: "smooth" })
+    }, 10_000)
+    return () => window.clearTimeout(t)
+  }, [avanceAuto, index, articles.length])
+
   useEffect(() => {
     const go = (delta: number) => {
       const root = scrollRef.current
@@ -106,12 +118,12 @@ export function VerticalScroller({
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center bg-[#0f1612] font-sans" role="dialog" aria-modal="true" aria-label="Mode défilement">
+    <div className="fixed inset-0 z-50 flex justify-center bg-[#101016] text-white" role="dialog" aria-modal="true" aria-label="Mode défilement">
       <div ref={scrollRef} className="v2-snap relative h-[100dvh] w-full overflow-y-auto sm:max-w-[460px]">
         {articles.length === 0 && (
-          <div className="flex h-[100dvh] flex-col items-center justify-center gap-3 px-8 text-center text-white">
-            <p className="text-[18px] font-semibold">Rien de neuf pour l’instant</p>
-            <p className="text-[14px] text-white/70">Reviens plus tard, tes flux sont surveillés en continu.</p>
+          <div className="flex h-[100dvh] flex-col items-center justify-center gap-3 px-8 text-center">
+            <p className="ty-t3">Rien de neuf pour l’instant</p>
+            <p className="ty-sub text-white/75">Reviens plus tard, tes sources sont surveillées en continu.</p>
           </div>
         )}
         {articles.map((article, i) => (
@@ -128,13 +140,18 @@ export function VerticalScroller({
 
       {/* Barre du haut (fixe) */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-10 flex justify-center">
-        <div className="pointer-events-auto flex w-full items-center justify-between px-4 pt-[max(env(safe-area-inset-top),16px)] sm:max-w-[460px]">
-          <MIconButton label="Fermer le mode défilement" tone="glass" onClick={onClose}>
-            <X />
-          </MIconButton>
-          <span className="border-b-2 border-white pb-1 text-[15px] font-semibold text-white drop-shadow">Pour toi</span>
-          <span className="rounded-full bg-white/25 px-3 py-1.5 text-[12px] font-semibold text-white tabular-nums backdrop-blur-md">
-            {articles.length ? `${index + 1}/${articles.length}` : "0"}
+        <div className="pointer-events-auto flex h-11 w-full items-center gap-3 px-4 mt-[max(env(safe-area-inset-top),12px)] sm:max-w-[460px]">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer le mode défilement"
+            className="flex size-11 cursor-pointer items-center justify-center rounded-full bg-[#101016]/55"
+          >
+            <X className="size-[18px]" strokeWidth={2} />
+          </button>
+          <p className="flex-1 ty-hl">Pour toi</p>
+          <span className="flex h-7 items-center rounded-full bg-[#101016]/55 px-3 ty-foot tabular-nums" aria-live="polite">
+            {articles.length ? `${index + 1} / ${articles.length}` : "0"}
           </span>
         </div>
       </div>
@@ -142,11 +159,18 @@ export function VerticalScroller({
   )
 }
 
-const RAIL: { value: ReactionArticle; label: string; short: string; icon: typeof Heart }[] = [
-  { value: "aime", label: "J’aime", short: "J’aime", icon: Heart },
-  { value: "pertinent", label: "Pertinent", short: "Pertinent", icon: Lightbulb },
-  { value: "pas_interesse", label: "Pas intéressé", short: "Bof", icon: Ban },
+const VERRE = "bg-[#101016]/55"
+const RAIL: { value: ReactionArticle; label: string; icon: typeof Heart }[] = [
+  { value: "aime", label: "J’aime", icon: Heart },
+  { value: "pertinent", label: "Pertinent", icon: Lightbulb },
+  { value: "pas_interesse", label: "Pas intéressé", icon: Ban },
 ]
+
+/** Durée de lecture estimée à partir du résumé (200 mots/min, 2 min minimum pour un article complet). */
+function dureeLecture(a: DisplayArticle) {
+  const mots = (a.excerpt ?? "").split(/\s+/).filter(Boolean).length
+  return Math.max(2, Math.round((mots * 6) / 200))
+}
 
 function Slide({
   article,
@@ -161,100 +185,91 @@ function Slide({
   total: number
   near: boolean
 }) {
+  const raison = article.reco
+    ? article.reco.decouverte
+      ? article.reco.raison.texte.replace(/^Découverte · /, "Découverte · ")
+      : article.reco.raison.texte
+    : null
   return (
-    <section
-      data-index={index}
-      className="relative flex h-[100dvh] w-full flex-col overflow-hidden"
-      aria-label={`Article ${index + 1} sur ${total}`}
-    >
-      {/* Image plein cadre + colonne de réactions */}
-      <div className="relative min-h-0 flex-1 bg-[#2b3a31]">
-        {article.imageUrl && near ? (
-          <img src={article.imageUrl} alt="" className="size-full object-cover" />
-        ) : (
-          <div className="flex size-full items-center justify-center pb-8">
-            <SourceAvatar name={article.feedName} logo={article.feedLogo} className="size-20 text-[22px]" />
-          </div>
-        )}
-
-        {/* Réactions : seulement les trois réactions, posées juste au-dessus du volet */}
-        <div className="absolute right-3 bottom-[42px] flex flex-col items-center gap-2.5">
-          {RAIL.map(({ value, label, short, icon: Icon }) => {
-            const active = article.reaction === value
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={active}
-                aria-label={label}
-                onClick={() => handlers.onReact(article, active ? null : value, "defilement")}
-                className="flex cursor-pointer flex-col items-center gap-1 text-[10px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]"
-              >
-                <span
-                  className={cn(
-                    "flex size-11 items-center justify-center rounded-full shadow-[0_4px_14px_rgba(0,0,0,0.2)] transition-[background-color,transform] active:scale-90",
-                    active ? "bg-[#111] text-white" : "bg-white text-[#111]"
-                  )}
-                >
-                  <Icon className={cn("size-5", active && value === "aime" && "fill-[#ff4d6d] text-[#ff4d6d]")} />
-                </span>
-                {short}
-              </button>
-            )
-          })}
+    <section data-index={index} className="relative h-[100dvh] w-full overflow-hidden bg-[#2e2e38]" aria-label={`Article ${index + 1} sur ${total}`}>
+      {article.imageUrl && near ? (
+        <img src={article.imageUrl} alt="" className="absolute inset-0 size-full object-cover" />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center pb-40">
+          <PastilleSource nom={article.feedName} logo={article.feedLogo} className="size-20 text-[22px]" />
         </div>
+      )}
+      {/* Voile uni : lisibilité du texte blanc (pas de dégradé) */}
+      <span aria-hidden className="absolute inset-0 bg-[#101016]/40" />
+
+      {/* Actions */}
+      <div className="absolute right-3 bottom-[214px] flex flex-col items-center gap-4">
+        {RAIL.map(({ value, label, icon: Icon }) => {
+          const actif = article.reaction === value
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={actif}
+              onClick={() => handlers.onReact(article, actif ? null : value, "defilement")}
+              className="flex w-[72px] cursor-pointer flex-col items-center gap-1 text-[11px] leading-[13px] font-medium"
+            >
+              <span className={cn("flex size-12 items-center justify-center rounded-full", actif ? "bg-[#4b4ba4]" : VERRE)}>
+                <Icon className="size-[22px]" strokeWidth={2} fill={actif && value === "aime" ? "currentColor" : "none"} />
+              </span>
+              {label}
+            </button>
+          )
+        })}
+        <button
+          type="button"
+          aria-pressed={article.savedForLater}
+          onClick={(e) => handlers.onToggleSaved(article.id_article, e)}
+          className="flex w-[72px] cursor-pointer flex-col items-center gap-1 text-[11px] leading-[13px] font-medium"
+        >
+          <span className={cn("flex size-12 items-center justify-center rounded-full", article.savedForLater ? "bg-[#4b4ba4]" : VERRE)}>
+            <Bookmark className="size-[22px]" strokeWidth={2} fill={article.savedForLater ? "currentColor" : "none"} />
+          </span>
+          Plus tard
+        </button>
+        <button
+          type="button"
+          onClick={() => handlers.onShare(article, "defilement")}
+          className="flex w-[72px] cursor-pointer flex-col items-center gap-1 text-[11px] leading-[13px] font-medium"
+        >
+          <span className={cn("flex size-12 items-center justify-center rounded-full", VERRE)}>
+            <Share2 className="size-[22px]" strokeWidth={2} />
+          </span>
+          Partager
+        </button>
       </div>
 
-      {/* Volet (suit le mode jour / nuit) */}
-      <article className="m-scroll-reveal relative -mt-[30px] flex max-h-[52dvh] shrink-0 flex-col rounded-t-[30px] bg-m-surface px-5 pt-5 pb-[max(env(safe-area-inset-bottom),14px)] text-m-ink">
-        <div className="flex items-center gap-2.5">
-          <SourceAvatar name={article.feedName} logo={article.feedLogo} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold">{article.feedName}</p>
-            <p className="flex items-center gap-1.5 text-[12px] text-m-soft">
-              {timeAgo(article.publishedAt)}
-              <RecoBadge reco={article.reco} />
-            </p>
-          </div>
-        </div>
-        <h2 className="mt-3.5 line-clamp-3 text-[21px] leading-[1.25] font-semibold tracking-[-0.01em] text-pretty">{article.title}</h2>
-        {article.excerpt && <p className="mt-2 line-clamp-4 text-[14px] leading-[1.55] text-m-body">{article.excerpt}</p>}
-        <div className="mt-5 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => handlers.onOpen(article)}
-            className="inline-flex h-11 cursor-pointer items-center rounded-full bg-m-shiraz px-5 text-[14px] font-semibold text-white"
-          >
-            Lire l’article
-          </button>
-          <span className="flex-1" />
-          <button
-            type="button"
-            aria-pressed={article.savedForLater}
-            aria-label="À lire plus tard"
-            title="À lire plus tard"
-            onClick={(e) => handlers.onToggleSaved(article.id_article, e)}
-            className={cn(
-              "flex size-11 cursor-pointer items-center justify-center rounded-full shadow-[inset_0_0_0_1px_var(--color-m-line)]",
-              article.savedForLater ? "bg-m-ink text-m-bg" : "bg-m-surface-2 text-m-ink"
-            )}
-          >
-            <Bookmark className={cn("size-[18px]", article.savedForLater && "fill-current")} />
-          </button>
-          <button
-            type="button"
-            aria-label="Partager"
-            title="Partager"
-            onClick={() => handlers.onShare(article, "defilement")}
-            className="flex size-11 cursor-pointer items-center justify-center rounded-full bg-m-surface-2 text-m-ink shadow-[inset_0_0_0_1px_var(--color-m-line)]"
-          >
-            <Share2 className="size-[18px]" />
-          </button>
-        </div>
-        <p className="mt-3 text-center text-[11px] text-m-soft">
-          {index < total - 1 ? "Glisse vers le haut pour l’article suivant" : "Tu as tout vu pour l’instant"}
+      {/* Texte */}
+      <div className="absolute right-[92px] bottom-[max(34px,env(safe-area-inset-bottom))] left-5">
+        {raison && (
+          <span className="inline-flex min-h-7 max-w-full items-center rounded-full bg-white px-3 py-1 ty-cap font-semibold text-[#4b4ba4]">
+            <span className="line-clamp-2">{raison}</span>
+          </span>
+        )}
+        <h2 className="mt-3 line-clamp-4 text-[calc(24px*var(--ts,1))] leading-[calc(30px*var(--ts,1))] font-semibold text-pretty">
+          {article.title}
+        </h2>
+        <p className="mt-3 flex items-center gap-2 ty-foot">
+          <PastilleSource nom={article.feedName} logo={article.feedLogo} />
+          <span className="truncate font-medium">{article.feedName}</span>
+          <span className="shrink-0 opacity-85">
+            · {timeAgo(article.publishedAt)} · {dureeLecture(article)} min
+          </span>
         </p>
-      </article>
+        <button
+          type="button"
+          onClick={() => handlers.onOpen(article)}
+          className="mt-4 flex h-[50px] w-full cursor-pointer items-center justify-center rounded-full bg-[#4b4ba4] ty-hl text-white"
+        >
+          Lire l’article
+        </button>
+        <p className="sr-only">{index < total - 1 ? "Glisse vers le haut pour l’article suivant." : "Tu as tout vu pour l’instant."}</p>
+      </div>
     </section>
   )
 }

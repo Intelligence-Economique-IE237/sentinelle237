@@ -18,6 +18,33 @@ export default class AuthController {
         this.authService = authService;
     }
 
+    async signupSendCode(req: Request, res: Response, next: NextFunction) {
+        try {
+            const { renvoiDans } = await this.authService.signupSendCode(req.body.mail);
+            res.status(200).json({ message: "Code envoyé", renvoiDans });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async signupVerifyCode(req: Request, res: Response, next: NextFunction) {
+        try {
+            const result = await this.authService.signupVerifyCode(req.body.mail, req.body.code);
+            res.status(200).json(result);
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async signupComplete(req: Request, res: Response, next: NextFunction) {
+        try {
+            const { accessToken, refreshToken, user } = await this.authService.signupComplete(req.body);
+            res.cookie("jwt", refreshToken, COOKIE_OPTIONS).status(201).json({ accessToken, user });
+        } catch (err) {
+            next(err);
+        }
+    }
+
     async register(req: Request, res: Response, next: NextFunction) {
         try {
             const user = await this.authService.register(req.body);

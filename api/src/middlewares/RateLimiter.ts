@@ -113,3 +113,30 @@ export const resendVerificationLimiter = rateLimit({
     keyGenerator: byMail,
     handler: handler("Plusieurs e-mails ont déjà été envoyés à cette adresse."),
 });
+
+/* ------------------------- Inscription par code ------------------------- */
+
+/** Envoi du code : 5 par adresse sur 15 min (le délai de 60 s entre deux envois est géré par le service). */
+export const signupCodeLimiter = rateLimit({
+    ...common,
+    limit: 5,
+    keyGenerator: byMail,
+    handler: handler("Plusieurs codes ont déjà été envoyés à cette adresse."),
+});
+
+/** Envoi du code : 40 par IP et par heure, contre les envois en masse. */
+export const signupCodeIpLimiter = rateLimit({
+    ...common,
+    windowMs: 60 * 60 * 1000,
+    limit: 40,
+    keyGenerator: byIp,
+    handler: handler("Trop de demandes depuis ce réseau."),
+});
+
+/** Vérification du code : 15 essais par adresse sur 15 min (5 par code, voir AuthService). */
+export const signupVerifyLimiter = rateLimit({
+    ...common,
+    limit: 15,
+    keyGenerator: byMail,
+    handler: handler("Trop d’essais."),
+});

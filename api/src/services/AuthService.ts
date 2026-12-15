@@ -1,4 +1,6 @@
 import bcrypt from "bcrypt";
+import { randomInt } from "crypto";
+import { db } from "../config/db";
 import { Role } from "@prisma/client";
 import UserService from "./UserService";
 import { JwtService, type AuthTokens } from "./JwtService";
@@ -10,6 +12,7 @@ import { HttpException } from "../utils/HttpExceptions";
 import type {
     LoginUserInput,
     RegisterUserInput,
+    SignupCompleteInput,
     VerifyTotpLoginInput,
 } from "../validations/UserValidations";
 import dotenv from "dotenv";
@@ -40,6 +43,118 @@ export default class AuthService {
 
     private buildPayload(user: { id_user: string; mail: string; role: Role }) {
         return { id_user: user.id_user, mail: user.mail, role: user.role };
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Inscription par code : e-mail → code à 6 chiffres → nom, mot de passe, zone */
+    /* ------------------------------------------------------------------ */
+
+    static readonly CODE_TTL_MIN = 15;
+    static readonly CODE_RESEND_S = 60;
+    static readonly CODE_MAX_ATTEMPTS = 5;
+
+    private hashCode(mail: string, code: string) {
+        return hashToken(`${mail}:${code}`);
+    }
+
+    /**
+     * Envoie un code à 6 chiffres. La réponse est la même que l'adresse ait déjà un compte ou non :
+     * dans ce cas, on prévient par e-mail au lieu d'envoyer un code (on ne révèle pas les inscrits).
+     * Renvoie le délai d'attente avant un nouvel envoi, en secondes.
+     */
+    async signupSendCode(mail: string): Promise<{ renvoiDans: number }> {
+        const existing = await db.signupCode.findUnique({ where: { mail } });
+        if (existing) {
+            const attente = AuthService.CODE_RESEND_S - Math.floor((Date.now() - existing.sent_at.getTime()) / 1000);
+            if (attente > 0) {
+                throw new HttpException(429, `Attends ${attente} seconde${attente > 1 ? "s" : ""} avant de redemander un code.`);
+            }
+        }
+
+        const user = await this.userService.getByKey("mail", mail);
+        const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+        // Pour un compte existant, on enregistre un code inutilisable : même délai, même réponse
+        await db.signupCode.upsert({
+            where: { mail },
+            create: {
+                mail,
+                code_hash: user ? "compte-existant" : this.hashCode(mail, code),
+                expires_at: new Date(Date.now() + AuthService.CODE_TTL_MIN * 60_000),
+            },
+            update: {
+                code_hash: user ? "compte-existant" : this.hashCode(mail, code),
+                expires_at: new Date(Date.now() + AuthService.CODE_TTL_MIN * 60_000),
+                attempts: 0,
+                sent_at: new Date(),
+            },
+        });
+
+        const envoi = user
+            ? this.mailService.sendAccountExistsEmail(mail, user.pseudo)
+            : this.mailService.sendSignupCodeEmail(mail, code, AuthService.CODE_TTL_MIN);
+        await envoi.catch((err) => {
+            console.error("[signup] envoi de l'e-mail impossible :", err instanceof Error ? err.message : err);
+            throw new HttpException(502, "L’e-mail n’a pas pu partir. Réessaie dans un instant.");
+        });
+
+        return { renvoiDans: AuthService.CODE_RESEND_S };
+    }
+
+    /** Vérifie le code ; renvoie un jeton d'inscription valable 30 minutes. */
+    async signupVerifyCode(mail: string, code: string): Promise<{ signupToken: string }> {
+        const row = await db.signupCode.findUnique({ where: { mail } });
+        if (!row || row.expires_at < new Date()) {
+            throw new HttpException(400, "Ce code a expiré. Demande un nouveau code.");
+        }
+        if (row.attempts >= AuthService.CODE_MAX_ATTEMPTS) {
+            throw new HttpException(429, "Trop d’essais avec ce code. Demande un nouveau code.");
+        }
+        if (row.code_hash !== this.hashCode(mail, code)) {
+            await db.signupCode.update({ where: { mail }, data: { attempts: { increment: 1 } } });
+            const reste = AuthService.CODE_MAX_ATTEMPTS - row.attempts - 1;
+            throw new HttpException(
+                400,
+                reste > 0 ? `Code incorrect. Encore ${reste} essai${reste > 1 ? "s" : ""}.` : "Code incorrect. Demande un nouveau code."
+            );
+        }
+
+        await db.signupCode.delete({ where: { mail } });
+        const signupToken = this.jwtService.sign({ mail, purpose: "signup" }, TOTP_PENDING_TOKEN_SECRET, { expiresIn: "30m" });
+        return { signupToken };
+    }
+
+    /** Crée le compte (adresse déjà vérifiée) et ouvre la session. */
+    async signupComplete(
+        data: SignupCompleteInput
+    ): Promise<AuthTokens & { user: ReturnType<UserService["sanitize"]> }> {
+        let decoded: Record<string, unknown>;
+        try {
+            decoded = (await this.jwtService.verify(data.signupToken, TOTP_PENDING_TOKEN_SECRET)) as Record<string, unknown>;
+        } catch {
+            throw new HttpException(400, "Ta vérification a expiré. Recommence l’inscription.");
+        }
+        if (decoded.purpose !== "signup" || typeof decoded.mail !== "string") throw new HttpException(403, "Forbidden");
+        const mail = decoded.mail;
+
+        if (await this.userService.getByKey("mail", mail)) {
+            throw new HttpException(409, "Un compte existe déjà avec cette adresse. Connecte-toi.");
+        }
+        if (await this.userService.getByKey("pseudo", data.pseudo)) {
+            throw new HttpException(409, "Ce nom est déjà utilisé. Ajoute une initiale, par exemple.");
+        }
+
+        const user = await this.userService.create({
+            mail,
+            pseudo: data.pseudo,
+            password: data.password,
+            pays: data.pays,
+            region: data.region || null,
+            ville: data.ville,
+            verified: true,
+        });
+
+        const tokens = this.jwtService.genAuthTokens(this.buildPayload(user));
+        return { ...tokens, user: this.userService.sanitize(user) };
     }
 
     async register(data: RegisterUserInput) {
