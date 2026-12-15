@@ -20,14 +20,14 @@ import { AlertResultsDialog } from "@/components/AlertsResultsDialog"
 import { MarchesView } from "@/components/MarchesView"
 import { DossierFormDialog } from "@/components/DossierFormDialog"
 import { LinkToDossierDialog } from "@/components/LinkToDossierDialog"
-import { RevuesDialog } from "@/components/RevuesDialog"
 import { useAuth } from "@/context/AuthContext"
 import { MainLayout } from "@/components/app/MainLayout"
-import { ArticleGrid, type ArticleHandlers } from "@/components/app/articles"
+import { type ArticleHandlers } from "@/components/app/articles"
 import { ArticleReader } from "@/components/app/ArticleReader"
 import { VerticalScroller } from "@/components/app/VerticalScroller"
 import { AccueilV3 } from "@/components/v3/Accueil"
 import { ExplorerV3 } from "@/components/v3/Explorer"
+import { ListeArticlesV3 } from "@/components/v3/articles"
 import { trackSignal } from "@/lib/signals"
 import { isToday, type DisplayArticle } from "@/components/app/articleUtils"
 import { VIEW_META, type SelectedView } from "@/components/app/navigation"
@@ -151,11 +151,17 @@ export default function Dashboard() {
   const [selected, setSelected] = useState<SelectedView>(
     () => viewFromSearch(location.search) ?? (location.state as { view?: SelectedView } | null)?.view ?? { type: "today" }
   )
+  // Vue demandée par une navigation (ex. depuis Explorer, même composant monté) : on l'applique
+  const [cleNav, setCleNav] = useState(location.key)
+  if (cleNav !== location.key) {
+    setCleNav(location.key)
+    const demandee = (location.state as { view?: SelectedView } | null)?.view
+    if (demandee) setSelected(demandee)
+  }
   const pendingDossierId = useRef(new URLSearchParams(location.search).get("dossier"))
   const [openArticle, setOpenArticle] = useState<DisplayArticle | null>(null)
   const [noteDraft, setNoteDraft] = useState("")
   const [openNoteId, setOpenNoteId] = useState<string | null>(null)
-  const [revuesDialogOpen, setRevuesDialogOpen] = useState(false)
 
   const surExplorer = location.pathname.startsWith("/explorer")
   const selectView = useCallback(
@@ -698,6 +704,7 @@ export default function Dashboard() {
       onSelectView={selectView}
       counts={counts}
       mobileEntete={selected.type === "today" || surExplorer ? "aucun" : undefined}
+      largeur={selected.type === "today" && !surExplorer ? "large" : "normale"}
     >
       {surExplorer && <ExplorerV3 user={user} handlers={handlers} enrich={enrich} />}
 
@@ -732,7 +739,7 @@ export default function Dashboard() {
       )}
 
       {!surExplorer && selected.type === "feed" && (
-        <ArticleGrid
+        <ListeArticlesV3
           articles={feedArticles}
           handlers={handlers}
           loading={feedInfinite.initialLoading}
@@ -745,7 +752,7 @@ export default function Dashboard() {
       )}
 
       {!surExplorer && selected.type === "later" && (
-        <ArticleGrid
+        <ListeArticlesV3
           articles={favorisArticles}
           handlers={handlers}
           loading={favorisInfinite.initialLoading}
@@ -757,7 +764,7 @@ export default function Dashboard() {
       )}
 
       {!surExplorer && selected.type === "annotated" && (
-        <ArticleGrid
+        <ListeArticlesV3
           articles={annotesArticles}
           handlers={handlers}
           loading={annotesInfinite.initialLoading}
@@ -966,7 +973,6 @@ export default function Dashboard() {
         onLinkFlux={handleLinkFlux}
         onUnlinkFlux={handleUnlinkFlux}
       />
-      <RevuesDialog open={revuesDialogOpen} onOpenChange={setRevuesDialogOpen} dossiers={dossiers} feeds={feeds} />
     </MainLayout>
   )
 }

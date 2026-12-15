@@ -9,6 +9,8 @@ import { useAuth } from "@/context/AuthContext"
 export default function Bienvenue() {
   const { isAuthenticated, isLoading } = useAuth()
   if (!isLoading && isAuthenticated) return <Navigate to="/" replace />
+  // Écran réservé au téléphone : sur ordinateur, on arrive directement sur la connexion
+  if (window.matchMedia("(min-width: 1024px)").matches) return <Navigate to="/login" replace />
 
   return (
     <main className="relative min-h-svh overflow-hidden bg-[#15151c] text-white">

@@ -1,24 +1,33 @@
 import multer from "multer";
 import path from "path";
-import fs from "fs";
 
-const { UPLOADS_DIR } = process.env as { [key: string]: string };
-const templatesDir = path.join(UPLOADS_DIR || "./uploads", "templates");
-fs.mkdirSync(templatesDir, { recursive: true });
+/**
+ * Modèles de notes (PDF ou Word .docx) : gardés en mémoire puis contrôlés
+ * (voir utils/documentSafety) et stockés en base. Le type annoncé par le navigateur
+ * n'est qu'un premier filtre : le contenu réel est vérifié ensuite.
+ */
+const MODELE_MIME_TYPES = [
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/octet-stream",
+    "application/zip",
+];
 
-const storage = multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, templatesDir),
-    filename: (_req, file, cb) => cb(null, `${Date.now()}-${file.originalname}`),
-});
-
-export const uploadPdfTemplate = multer({
-    storage,
+export const uploadModele = multer({
+    storage: multer.memoryStorage(),
     fileFilter: (_req, file, cb) => {
-        if (file.mimetype !== "application/pdf") return cb(new Error("Seuls les fichiers PDF sont acceptés"));
+        const ext = path.extname(file.originalname).toLowerCase();
+        if (![".pdf", ".docx"].includes(ext) || !MODELE_MIME_TYPES.includes(file.mimetype)) {
+            return cb(new Error("Seuls les fichiers PDF et Word (.docx) sont acceptés"));
+        }
         cb(null, true);
     },
-    limits: { fileSize: 10 * 1024 * 1024 },
+    limits: { fileSize: 10 * 1024 * 1024, files: 1 },
 });
+
+/** Ancien nom, gardé pour compatibilité. */
+export const uploadPdfTemplate = uploadModele;
+
 /** Logos de flux envoyés depuis l'admin : gardés en mémoire puis stockés en base (data URL). */
 export const LOGO_MIME_TYPES = [
     "image/png",

@@ -17,7 +17,7 @@ export function MPasswordInput({ className, ...props }: Omit<React.InputHTMLAttr
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-        className="absolute inset-y-0 right-1 flex w-10 cursor-pointer items-center justify-center text-m-muted transition-colors hover:text-m-ink"
+        className="absolute inset-y-0 right-1 flex w-10 cursor-pointer items-center justify-center text-encre2 transition-colors hover:text-encre"
       >
         {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
@@ -48,9 +48,9 @@ export function MOtpInput({
           key={i}
           aria-hidden
           className={cn(
-            "flex h-14 flex-1 items-center justify-center rounded-[12px] border border-m-line bg-m-surface text-[22px] font-semibold text-m-ink tabular-nums transition-shadow",
+            "flex h-14 flex-1 items-center justify-center rounded-[12px] border border-ligne bg-champ ty-t2 font-medium text-encre tabular-nums",
             i === length / 2 && "ml-2",
-            focused && i === active && "ring-2 ring-m-ink/40"
+            focused && i === active && "border-[1.5px] border-pri"
           )}
         >
           {value[i] ?? ""}
@@ -76,5 +76,5 @@ export function MOtpInput({
 /** Message d'erreur de champ. */
 export function MFieldError({ children }: { children?: React.ReactNode }) {
   if (!children) return null
-  return <p className="text-[12px] text-m-orange-text">{children}</p>
+  return <p className="ty-foot text-err">{children}</p>
 }

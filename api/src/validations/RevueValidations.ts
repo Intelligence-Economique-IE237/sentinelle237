@@ -3,9 +3,10 @@ import { z } from "zod";
 export const genererRevueSchema = z
     .object({
         modele_id: z.string().min(1),
-        titre: z.string().min(1),
+        titre: z.string().trim().min(1).max(160),
         dossier_id: z.string().optional(),
-        flux_ids: z.array(z.string()).optional(),
+        flux_ids: z.array(z.string()).max(200).optional(),
+        jours: z.coerce.number().int().min(1).max(31).optional(),
     })
     .refine((data) => !!data.dossier_id || (data.flux_ids && data.flux_ids.length > 0), {
         message: "Fournir soit dossier_id, soit flux_ids",

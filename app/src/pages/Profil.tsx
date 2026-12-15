@@ -5,7 +5,9 @@ import {
   Accessibility,
   Bell,
   BookmarkCheck,
+  Camera,
   ChevronRight,
+  HelpCircle,
   Clock,
   FileText,
   FolderSearch,
@@ -31,6 +33,7 @@ import { messageErreur } from "@/components/v3/erreurs"
 import { Avatar } from "@/components/v3/Avatar"
 import { toast } from "@/components/mira/toast-manager"
 import { useAuth } from "@/context/AuthContext"
+import { useGuide } from "@/components/guide/guide-context"
 import { logoutUser } from "@/lib/api/auth"
 import { deleteAvatar, updateMe, uploadAvatar } from "@/lib/api/users"
 import type { User } from "@/lib/api/types"
@@ -38,8 +41,11 @@ import { disablePushOnLogout } from "@/lib/push"
 import { useTheme, type ThemePreference } from "@/lib/theme"
 import {
   ECHELLES,
+  arreterVoix,
+  lireAVoixHaute,
   majAccessibilite,
   useAccessibilite,
+  useListeVoix,
   voixDisponible,
 } from "@/lib/accessibilite"
 import { PAYS, REGIONS, codePays, regionDeVille } from "@/lib/zones"
@@ -142,6 +148,7 @@ function Section({ titre, sous, children, droite }: { titre: string; sous?: stri
 
 function Accueil({ user }: { user: User }) {
   const navigate = useNavigate()
+  const { startTour } = useGuide()
   const vue = (type: string) => () => navigate("/", { state: { view: { type } } })
   const region = user.region || regionDeVille(codePays(user.pays), user.ville)
   const zone = [user.ville, region, user.pays].filter(Boolean).join(" · ")
@@ -165,7 +172,12 @@ function Accueil({ user }: { user: User }) {
         </Link>
       </div>
       <div className="flex flex-col items-center text-center">
-        <Avatar user={user} />
+        <Link to="/profil/modifier" aria-label="Changer ma photo de profil" className="relative">
+          <Avatar user={user} />
+          <span className="absolute -right-0.5 -bottom-0.5 flex size-8 items-center justify-center rounded-full border-[3px] border-fond bg-pri text-surpri">
+            <Camera className="size-3.5" strokeWidth={2.2} aria-hidden />
+          </span>
+        </Link>
         <h1 className="mt-3 ty-t1">{user.pseudo}</h1>
         <p className="mt-0.5 ty-sub text-encre2">{[user.fonction, user.organisation || user.ville].filter(Boolean).join(" · ") || user.mail}</p>
       </div>
@@ -203,6 +215,7 @@ function Accueil({ user }: { user: User }) {
       </Groupe>
 
       <Groupe titre="Informations">
+        <Ligne onClick={startTour} titre="Aide" sous="Revoir la visite guidée" icone={HelpCircle} fond="bg-groupe text-encre" />
         <Ligne to="/profil/regles" titre="Règles générales" sous="Bon usage de la plateforme" icone={ListChecks} fond="bg-groupe text-encre" />
         {user.role === "admin" && <Ligne to="/admin" titre="Administration" icone={Shield} fond="bg-groupe text-encre" />}
       </Groupe>
@@ -523,7 +536,72 @@ function Accessibilite() {
         disabled={!voix}
         onChange={(v) => majAccessibilite({ voix: v })}
       />
+      {r.voix && voix && <ReglagesVoix />}
     </Section>
+  )
+}
+
+function ReglagesVoix() {
+  const r = useAccessibilite()
+  const liste = useListeVoix()
+  const [essai, setEssai] = useState(false)
+  const defaut = liste.find((v) => v.lang.toLowerCase().startsWith("fr"))
+  const libelle = (v: SpeechSynthesisVoice) => `${v.name} · ${v.lang}`
+  const options = liste.map(libelle)
+  const actuelle = liste.find((v) => v.name === r.voixNom) ?? defaut
+  const curseur = (id: string, label: string, valeur: number, onChange: (v: number) => void) => (
+    <div className="border-b border-ligne pt-3 pb-4">
+      <div className="flex">
+        <label htmlFor={id} className="flex-1 ty-body">
+          {label}
+        </label>
+        <span className="ty-sub text-encre2 tabular-nums">× {valeur.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}</span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={0.5}
+        max={2}
+        step={0.1}
+        value={valeur}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="mt-3 w-full accent-[var(--color-pri)]"
+      />
+    </div>
+  )
+  return (
+    <div className="mt-2">
+      {liste.length === 0 ? (
+        <p className="py-3 ty-sub text-encre2">Aucune voix installée sur cet appareil.</p>
+      ) : (
+        <div className="border-b border-ligne pt-3 pb-4">
+          <Selecteur
+            label="Voix"
+            options={options}
+            value={actuelle ? libelle(actuelle) : ""}
+            onChange={(o) => majAccessibilite({ voixNom: liste.find((v) => libelle(v) === o)?.name ?? "" })}
+          />
+          <p className="mt-2 ty-foot text-encre2">Les voix sont celles installées sur ton téléphone ou ton ordinateur.</p>
+        </div>
+      )}
+      {curseur("debit", "Débit", r.debit, (v) => majAccessibilite({ debit: v }))}
+      {curseur("ton", "Ton", r.ton, (v) => majAccessibilite({ ton: v }))}
+      <Bouton
+        variante="doux"
+        className="mt-4"
+        onClick={() => {
+          if (essai) {
+            arreterVoix()
+            setEssai(false)
+          } else {
+            setEssai(true)
+            lireAVoixHaute("Bonjour, voici comment Sentinelle237 lira tes articles.", () => setEssai(false))
+          }
+        }}
+      >
+        {essai ? "Arrêter" : "Écouter un exemple"}
+      </Bouton>
+    </div>
   )
 }
 

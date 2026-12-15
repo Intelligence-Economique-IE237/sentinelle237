@@ -5,7 +5,8 @@ import { KeyRound, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react"
 import { MainLayout } from "@/components/app/MainLayout"
 import { PushSettingsCard } from "@/components/app/PushSettingsCard"
 import { RecoSettingsCard } from "@/components/app/RecoSettingsCard"
-import { MAvatar, MButton, MCard, MCardHeader, MDialog, MField, MHero, MInput, MPill, MSkeleton } from "@/components/mira/mira"
+import { Avatar } from "@/components/v3/Avatar"
+import { MButton, MCard, MCardHeader, MDialog, MField, MHero, MInput, MPill, MSkeleton } from "@/components/mira/mira"
 import { MOtpInput, MPasswordInput } from "@/components/mira/forms"
 import { toast } from "@/components/mira/toast-manager"
 import { useAuth } from "@/context/AuthContext"
@@ -215,7 +216,7 @@ function AccountContent({ user }: { user: User }) {
       <MHero
         title={`${user.pseudo}.`}
         subtitle={user.mail}
-        aside={<MAvatar name={user.pseudo} className="size-20 shrink-0 text-[22px] max-sm:hidden" />}
+        aside={<span className="max-sm:hidden"><Avatar user={user} taille={80} /></span>}
       />
 
       <div className="grid gap-[18px] lg:grid-cols-2">
