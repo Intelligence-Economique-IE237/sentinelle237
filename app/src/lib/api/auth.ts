@@ -80,3 +80,29 @@ export async function resetPassword(token: string, newPassword: string): Promise
   const { data } = await apiClient.post<MessageResponse>("/auth/reset-password", { token, newPassword })
   return data
 }
+
+/* ---------------- Inscription V3 : e-mail → code à 6 chiffres → compte ---------------- */
+
+/** Envoie le code ; renvoie le délai (en secondes) avant de pouvoir en redemander un. */
+export async function envoyerCodeInscription(mail: string): Promise<number> {
+  const { data } = await apiClient.post<{ renvoiDans: number }>("/auth/signup/code", { mail })
+  return data.renvoiDans
+}
+
+export async function verifierCodeInscription(mail: string, code: string): Promise<string> {
+  const { data } = await apiClient.post<{ signupToken: string }>("/auth/signup/verifier", { mail, code })
+  return data.signupToken
+}
+
+export async function terminerInscription(payload: {
+  signupToken: string
+  pseudo: string
+  password: string
+  pays: string
+  region?: string
+  ville: string
+}): Promise<User> {
+  const { data } = await apiClient.post<{ accessToken: string; user: User }>("/auth/signup/terminer", payload)
+  setAccessToken(data.accessToken)
+  return data.user
+}

@@ -1,125 +1,117 @@
 import { useEffect, useState } from "react"
 import type React from "react"
-import { Link, useLocation } from "react-router-dom"
-import { MailCheck } from "lucide-react"
-import { AuthShell } from "@/components/app/AuthShell"
-import { MButton, MField, MInput } from "@/components/mira/mira"
-import { MFieldError } from "@/components/mira/forms"
-import { toast } from "@/components/mira/toast-manager"
+import { useLocation, useNavigate } from "react-router-dom"
+import { Bouton, Champ, EcranEtape, Message } from "@/components/v3/ui"
+import { MAIL_RE, messageErreur } from "@/components/v3/erreurs"
 import { requestPasswordReset } from "@/lib/api/auth"
-import { ApiError } from "@/lib/api/client"
-import { validateEmail } from "@/utils/validators"
 
 /** Délai avant de pouvoir redemander un lien (l'API limite aussi à 3 demandes par 15 min). */
-const RESEND_DELAY = 60
+const DELAI = 60
 
 /** « Mot de passe oublié » : on envoie un lien de réinitialisation par e-mail. */
 export default function ForgotPassword() {
-  // Adresse déjà saisie sur l'écran de connexion (transmise sans passer par l'URL)
   const location = useLocation()
+  const navigate = useNavigate()
   const [mail, setMail] = useState(() => (location.state as { mail?: string } | null)?.mail ?? "")
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [sentTo, setSentTo] = useState<string | null>(null)
-  const [cooldown, setCooldown] = useState(0)
+  const [champErreur, setChampErreur] = useState<string | null>(null)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [chargement, setChargement] = useState(false)
+  const [envoyeA, setEnvoyeA] = useState<string | null>(null)
+  const [attente, setAttente] = useState(0)
 
   useEffect(() => {
-    if (cooldown <= 0) return
-    const t = window.setTimeout(() => setCooldown((c) => c - 1), 1000)
+    if (attente <= 0) return
+    const t = window.setTimeout(() => setAttente((c) => c - 1), 1000)
     return () => window.clearTimeout(t)
-  }, [cooldown])
+  }, [attente])
 
-  async function send(address: string) {
-    setLoading(true)
+  async function envoyer(adresse: string) {
+    setChargement(true)
+    setErreur(null)
     try {
-      await requestPasswordReset(address)
-      setSentTo(address)
-      setCooldown(RESEND_DELAY)
+      await requestPasswordReset(adresse)
+      setEnvoyeA(adresse)
+      setAttente(DELAI)
     } catch (err) {
-      toast.add({
-        title: "Envoi impossible",
-        description: err instanceof ApiError ? err.message : "Impossible de contacter le serveur",
-        type: "error",
-      })
+      setErreur(messageErreur(err))
     } finally {
-      setLoading(false)
+      setChargement(false)
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  function valider(e: React.FormEvent) {
     e.preventDefault()
-    const address = mail.trim()
-    const fieldError = validateEmail(address)
-    setError(fieldError)
-    if (!fieldError) void send(address)
+    const m = mail.trim()
+    if (!MAIL_RE.test(m)) {
+      setChampErreur(m ? "Cette adresse n’a pas l’air valide." : "Saisis ton adresse e-mail.")
+      return
+    }
+    void envoyer(m)
   }
 
-  if (sentTo) {
+  if (envoyeA) {
     return (
-      <AuthShell title="Vérifie ta boîte mail" subtitle="Le lien est en route">
-        <div className="flex items-start gap-3 rounded-[12px] bg-m-surface-2 p-4">
-          <MailCheck className="mt-0.5 size-5 shrink-0 text-m-green-text" />
-          <p className="text-[14px] leading-[1.55] text-m-body">
-            Si un compte existe pour <strong className="font-semibold text-m-ink">{sentTo}</strong>, tu vas recevoir un lien
-            pour choisir un nouveau mot de passe. Il est valable <strong className="font-semibold text-m-ink">1 heure</strong>.
-          </p>
-        </div>
-        <p className="mt-4 text-[13px] leading-[1.5] text-m-soft">
-          Rien reçu après quelques minutes ? Regarde dans les courriers indésirables, puis renvoie le lien.
-        </p>
-        <MButton
-          variant="white"
-          className="mt-6 w-full rounded-[12px]"
-          disabled={loading || cooldown > 0}
-          onClick={() => void send(sentTo)}
-        >
-          {loading ? "Envoi…" : cooldown > 0 ? `Renvoyer le lien (${cooldown} s)` : "Renvoyer le lien"}
-        </MButton>
-        <button
-          type="button"
-          onClick={() => setSentTo(null)}
-          className="mt-3 w-full cursor-pointer text-center text-[13px] text-m-soft hover:text-m-ink"
-        >
-          Utiliser une autre adresse
-        </button>
-        <p className="mt-6 text-center text-[13px] text-m-soft">
-          <Link to="/login" className="font-semibold text-m-ink hover:opacity-70">
-            Retour à la connexion
-          </Link>
-        </p>
-      </AuthShell>
+      <EcranEtape
+        navTitre="Mot de passe oublié"
+        onRetour={() => setEnvoyeA(null)}
+        titre="Vérifie ta boîte mail"
+        sousTitre={
+          <>
+            Si un compte existe pour <span className="font-medium text-encre">{envoyeA}</span>, tu vas recevoir un lien pour
+            choisir un nouveau mot de passe. Il est valable 1 heure.
+          </>
+        }
+        pied={
+          <>
+            <Bouton
+              variante="contour"
+              disabled={attente > 0}
+              chargement={chargement}
+              onClick={() => void envoyer(envoyeA)}
+            >
+              {attente > 0 ? `Renvoyer le lien dans ${attente} s` : "Renvoyer le lien"}
+            </Bouton>
+            <Bouton variante="texte" className="mt-3" onClick={() => navigate("/login", { state: { mail: envoyeA } })}>
+              Retour à la connexion
+            </Bouton>
+          </>
+        }
+      >
+        <p className="ty-sub text-encre2">Rien reçu après quelques minutes ? Regarde dans les courriers indésirables, puis renvoie le lien.</p>
+        {erreur && <Message>{erreur}</Message>}
+      </EcranEtape>
     )
   }
 
   return (
-    <AuthShell title="Mot de passe oublié" subtitle="Indique ton e-mail, on t’envoie un lien pour en choisir un nouveau">
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-        <MField label="Email" htmlFor="email">
-          <MInput
-            id="email"
-            type="email"
-            autoComplete="email"
-            autoFocus
-            placeholder="toi@exemple.com"
-            value={mail}
-            onChange={(e) => {
-              setMail(e.target.value)
-              setError(null)
-            }}
-            aria-invalid={!!error}
-          />
-          <MFieldError>{error}</MFieldError>
-        </MField>
-        <MButton type="submit" disabled={loading} className="mt-2 w-full rounded-[12px]">
-          {loading ? "Envoi…" : "Envoyer le lien"}
-        </MButton>
-        <p className="mt-6 text-center text-[13px] text-m-soft">
-          Tu t’en souviens ?{" "}
-          <Link to="/login" className="font-semibold text-m-ink hover:opacity-70">
-            Se connecter
-          </Link>
-        </p>
-      </form>
-    </AuthShell>
+    <EcranEtape
+      navTitre="Mot de passe oublié"
+      onRetour={() => navigate("/login", { state: { mail: mail.trim() } })}
+      titre="Retrouve ton accès"
+      sousTitre="Saisis ton adresse : on t’envoie un lien pour choisir un nouveau mot de passe."
+      onSubmit={valider}
+      pied={
+        <Bouton type="submit" chargement={chargement}>
+          Envoyer le lien
+        </Bouton>
+      }
+    >
+      <Champ
+        label="Adresse e-mail"
+        type="email"
+        inputMode="email"
+        autoComplete="email"
+        autoCapitalize="none"
+        placeholder="nom@entreprise.cm"
+        value={mail}
+        onChange={(e) => {
+          setMail(e.target.value)
+          setChampErreur(null)
+        }}
+        erreur={champErreur}
+        autoFocus
+      />
+      {erreur && <Message>{erreur}</Message>}
+    </EcranEtape>
   )
 }

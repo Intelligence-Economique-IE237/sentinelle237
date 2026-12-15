@@ -70,6 +70,28 @@ export default class UserController {
         }
     }
 
+    async setAvatar(req: AuthRequest, res: Response, next: NextFunction) {
+        try {
+            if (!req.user) throw new HttpException(401, "Unauthorized");
+            const file = (req as AuthRequest & { file?: { buffer: Buffer } }).file;
+            if (!file) throw new HttpException(400, "Aucune photo reçue");
+            const user = await this.userService.setAvatar(req.user.id_user, file.buffer);
+            res.status(200).json({ user: this.userService.sanitize(user) });
+        } catch (err) {
+            next(err);
+        }
+    }
+
+    async deleteAvatar(req: AuthRequest, res: Response, next: NextFunction) {
+        try {
+            if (!req.user) throw new HttpException(401, "Unauthorized");
+            const user = await this.userService.deleteAvatar(req.user.id_user);
+            res.status(200).json({ user: this.userService.sanitize(user) });
+        } catch (err) {
+            next(err);
+        }
+    }
+
     async deleteMe(req: AuthRequest, res: Response, next: NextFunction) {
         try {
             if (!req.user) throw new HttpException(401, "Unauthorized");

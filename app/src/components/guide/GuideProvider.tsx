@@ -6,7 +6,7 @@ import { GuideContext, type GuideContextValue } from "./guide-context"
 import { Onboarding, type OnboardingResult } from "./Onboarding"
 import { Tour } from "./Tour"
 
-const HORS_APP = ["/login", "/signup"]
+const HORS_APP = ["/login", "/signup", "/bienvenue", "/mot-de-passe-oublie", "/reset-password"]
 const FIL = ["/", "/dashboard"]
 
 /**

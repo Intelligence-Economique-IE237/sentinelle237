@@ -1,6 +1,8 @@
-import { useEffect, useRef } from "react"
-import { ArrowLeft, Ban, Bookmark, ExternalLink, Heart, Lightbulb, PenLine, Share2 } from "lucide-react"
-import { MButton, MIconButton } from "@/components/mira/mira"
+import { useEffect, useRef, useState } from "react"
+import { ArrowLeft, Ban, Bookmark, ExternalLink, Heart, Lightbulb, PenLine, Share2, Square, Volume2 } from "lucide-react"
+import { MIconButton } from "@/components/mira/mira"
+import { Bouton } from "@/components/v3/ui"
+import { arreterVoix, lireAVoixHaute, useAccessibilite, voixDisponible } from "@/lib/accessibilite"
 import { trackSignal } from "@/lib/signals"
 import type { SignalSource } from "@/lib/api/articles"
 import { cn } from "@/lib/utils"
@@ -24,6 +26,11 @@ export function ArticleReader({
 }) {
   const openedAt = useRef(0)
   const id = article?.id_article
+  const { voix } = useAccessibilite()
+  // Article en cours d'écoute (la lecture s'arrête quand on change d'article ou qu'on ferme)
+  const [ecouteId, setEcouteId] = useState<string | null>(null)
+  const ecoute = Boolean(id) && ecouteId === id
+  useEffect(() => () => arreterVoix(), [id])
 
   // Signaux : ouverture, puis temps passé à la fermeture
   useEffect(() => {
@@ -63,7 +70,7 @@ export function ArticleReader({
             {article.imageUrl ? (
               <img src={article.imageUrl} alt="" className="size-full object-cover" />
             ) : (
-              <div className="flex size-full items-center justify-center pb-8" style={{ backgroundColor: "#2b3a31" }}>
+              <div className="flex size-full items-center justify-center pb-8" style={{ backgroundColor: "#2e2e38" }}>
                 <SourceAvatar name={article.feedName} logo={article.feedLogo} className="size-16 text-[18px]" />
               </div>
             )}
@@ -83,13 +90,32 @@ export function ArticleReader({
             <div className="flex items-center gap-2.5">
               <SourceAvatar name={article.feedName} logo={article.feedLogo} className="size-11" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-semibold">{article.feedName}</p>
-                <p className="text-[12px] text-m-soft">{timeAgo(article.publishedAt)}</p>
+                <p className="truncate ty-hl">{article.feedName}</p>
+                <p className="ty-foot text-encre2">{timeAgo(article.publishedAt)}</p>
               </div>
+              {voix && voixDisponible() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (ecoute) {
+                      arreterVoix()
+                      setEcouteId(null)
+                    } else {
+                      setEcouteId(article.id_article)
+                      lireAVoixHaute(`${article.title}. ${article.excerpt ?? ""}`, () => setEcouteId(null))
+                    }
+                  }}
+                  aria-pressed={ecoute}
+                  className="flex h-11 cursor-pointer items-center gap-2 rounded-full bg-pri12 px-4 ty-sub font-semibold text-pri"
+                >
+                  {ecoute ? <Square className="size-4" fill="currentColor" /> : <Volume2 className="size-[18px]" />}
+                  {ecoute ? "Arrêter" : "Écouter"}
+                </button>
+              )}
             </div>
-            <h1 className="mt-4 text-[24px] leading-[1.22] font-bold tracking-[-0.01em] text-pretty">{article.title}</h1>
-            {published && <p className="mt-2 text-[13px] text-m-soft">{published}</p>}
-            {article.excerpt && <p className="mt-4 text-[16px] leading-[1.65] text-m-body">{article.excerpt}</p>}
+            <h1 className="mt-4 ty-t1 text-pretty">{article.title}</h1>
+            {published && <p className="mt-2 ty-foot text-encre2">{published}</p>}
+            {article.excerpt && <p className="mt-4 ty-body leading-[1.6] text-encre2">{article.excerpt}</p>}
             {article.annotation && (
               <p className="mt-5 rounded-[14px] bg-m-surface-2 px-4 py-3 text-[14px] leading-snug text-m-strong">
                 <PenLine className="mr-2 inline size-4 text-m-soft" />
@@ -97,9 +123,9 @@ export function ArticleReader({
               </p>
             )}
             {article.url && (
-              <MButton className="mt-6 w-full" onClick={() => window.open(article.url, "_blank", "noopener,noreferrer")}>
-                Lire l’article complet <ExternalLink />
-              </MButton>
+              <Bouton className="mt-6" onClick={() => window.open(article.url, "_blank", "noopener,noreferrer")}>
+                Lire l’article complet <ExternalLink className="size-[18px]" />
+              </Bouton>
             )}
           </article>
         </div>
@@ -118,7 +144,7 @@ export function ArticleReader({
             onClick={(e) => handlers.onToggleSaved(article.id_article, e)}
             className={cn(
               "flex size-10 cursor-pointer items-center justify-center rounded-full border border-m-line [&_svg]:size-[17px]",
-              article.savedForLater && "border-m-ink bg-m-ink text-m-bg"
+              article.savedForLater && "border-pri bg-pri text-surpri"
             )}
           >
             <Bookmark className={cn(article.savedForLater && "fill-current")} />
@@ -154,10 +180,10 @@ function ReaderReaction({
       onClick={() => handlers.onReact(article, active ? null : value, source)}
       className={cn(
         "flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-m-line px-3.5 text-[13px] font-semibold [&_svg]:size-[17px]",
-        active ? "border-m-ink bg-m-ink text-m-bg" : "hover:bg-m-surface-2"
+        active ? "border-pri bg-pri text-surpri" : "hover:bg-champ"
       )}
     >
-      <Icon className={cn(active && value === "aime" && "fill-m-love text-m-love")} />
+      <Icon className={cn(active && value === "aime" && "fill-current")} />
       <span className="max-sm:hidden">{label}</span>
     </button>
   )

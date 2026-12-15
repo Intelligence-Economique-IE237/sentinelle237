@@ -515,6 +515,9 @@ export default class FluxService {
     const update: Prisma.FluxUpdateInput = {};
     if (data.zone !== undefined) update.zone = data.zone;
     if (data.logo !== undefined) update.logo = data.logo;
+    for (const k of ["pays", "region", "ville"] as const) {
+      if (data[k] !== undefined) update[k] = data[k] || null;
+    }
     if (data.categorie_id === null) {
       update.categorie = { disconnect: true };
     } else if (data.categorie_id !== undefined) {

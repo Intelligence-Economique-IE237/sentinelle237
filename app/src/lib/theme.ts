@@ -10,7 +10,7 @@ export type ThemePreference = "system" | "light" | "dark"
 export type ResolvedTheme = "light" | "dark"
 
 const STORAGE_KEY = "s237-theme"
-const THEME_COLORS: Record<ResolvedTheme, string> = { light: "#f2f2f5", dark: "#0e0e10" }
+const THEME_COLORS: Record<ResolvedTheme, string> = { light: "#ffffff", dark: "#101016" }
 
 const media = typeof window !== "undefined" ? window.matchMedia("(prefers-color-scheme: dark)") : null
 const listeners = new Set<() => void>()

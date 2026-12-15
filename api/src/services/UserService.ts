@@ -2,6 +2,7 @@ import type { Prisma, User } from "@prisma/client";
 import bcrypt from "bcrypt";
 import UserRepository from "../repositories/UserRepository";
 import { HttpException } from "../utils/HttpExceptions";
+import sharp from "sharp";
 import type {
     UpdateProfileInput,
     UpdateUserByAdminInput,
@@ -41,7 +42,8 @@ export default class UserService {
         const { users, total } = await this.userRepository.getAll({ skip, take: limit, where });
 
         return {
-            users: users.map((u) => this.sanitize(u)),
+            // Sans les photos (data URL) : la liste de l'admin reste légère
+            users: users.map((u) => ({ ...this.sanitize(u), avatar: u.avatar ? true : null })),
             pagination: {
                 total,
                 page,
@@ -70,9 +72,16 @@ export default class UserService {
         const user = await this.getById(id_user);
         const updateData: Prisma.UserUpdateInput = {};
 
-        if (data.pseudo) updateData.pseudo = data.pseudo;
+        if (data.pseudo && data.pseudo !== user.pseudo) {
+            const pris = await this.userRepository.getByKey("pseudo", data.pseudo);
+            if (pris && pris.id_user !== id_user) throw new HttpException(409, "Ce nom est déjà utilisé.");
+            updateData.pseudo = data.pseudo;
+        }
         if (data.pays) updateData.pays = data.pays;
         if (data.ville) updateData.ville = data.ville;
+        if (data.region !== undefined) updateData.region = data.region || null;
+        if (data.fonction !== undefined) updateData.fonction = data.fonction || null;
+        if (data.organisation !== undefined) updateData.organisation = data.organisation || null;
 
         if (data.newPassword) {
             const isMatch = await bcrypt.compare(data.currentPassword as string, user.password);
@@ -110,5 +119,30 @@ export default class UserService {
     async delete(id_user: string) {
         await this.getById(id_user);
         await this.userRepository.delete(id_user);
+    }
+
+    /**
+     * Photo de profil : recadrée au carré, 384 × 384 px, WebP qualité 80 (≈ 15 à 30 Ko).
+     * Les métadonnées (EXIF, localisation) ne sont pas recopiées ; l'orientation est appliquée.
+     */
+    async setAvatar(id_user: string, buffer: Buffer) {
+        await this.getById(id_user);
+        let webp: Buffer;
+        try {
+            webp = await sharp(buffer, { failOn: "error", limitInputPixels: 50_000_000 })
+                .rotate()
+                .resize(384, 384, { fit: "cover", position: "attention" })
+                .webp({ quality: 80, effort: 5, smartSubsample: true })
+                .toBuffer();
+        } catch {
+            throw new HttpException(400, "Cette image n’a pas pu être lue. Essaie avec une photo JPG ou PNG.");
+        }
+        const avatar = `data:image/webp;base64,${webp.toString("base64")}`;
+        return await this.userRepository.update(id_user, { avatar });
+    }
+
+    async deleteAvatar(id_user: string) {
+        await this.getById(id_user);
+        return await this.userRepository.update(id_user, { avatar: null });
     }
 }

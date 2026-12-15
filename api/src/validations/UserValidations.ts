@@ -20,6 +20,29 @@ export const registerUserSchema = z.object({
 });
 export type RegisterUserInput = z.infer<typeof registerUserSchema>;
 
+/* ---------------- Inscription en 3 temps : e-mail → code → compte ---------------- */
+
+const mailSchema = z.string().trim().toLowerCase().email("Adresse e-mail invalide").max(254);
+
+export const signupCodeSchema = z.object({ mail: mailSchema });
+export type SignupCodeInput = z.infer<typeof signupCodeSchema>;
+
+export const signupVerifySchema = z.object({
+    mail: mailSchema,
+    code: z.string().regex(/^\d{6}$/, "Le code contient 6 chiffres"),
+});
+export type SignupVerifyInput = z.infer<typeof signupVerifySchema>;
+
+export const signupCompleteSchema = z.object({
+    signupToken: z.string().min(1),
+    pseudo: z.string().trim().min(3, "3 caractères minimum").max(40, "40 caractères maximum"),
+    password: passwordSchema,
+    pays: z.string().trim().min(1, "Le pays est requis").max(80),
+    region: z.string().trim().max(80).optional(),
+    ville: z.string().trim().min(1, "La ville est requise").max(80),
+});
+export type SignupCompleteInput = z.infer<typeof signupCompleteSchema>;
+
 export const loginUserSchema = z.object({
     mail: z.string().email("Email invalide"),
     password: z.string().min(1, "Mot de passe requis"),
@@ -53,9 +76,12 @@ export const updateProfileSchema = z
     .object({
         pseudo: z.string().min(3).optional(),
         pays: z.string().min(1).optional(),
+        region: z.string().max(80).nullable().optional(),
         ville: z.string().min(1).optional(),
+        fonction: z.string().trim().max(80).nullable().optional(),
+        organisation: z.string().trim().max(120).nullable().optional(),
         currentPassword: z.string().min(1).optional(),
-        newPassword: z.string().min(8).optional(),
+        newPassword: passwordSchema.optional(),
     })
     .refine((data) => !data.newPassword || !!data.currentPassword, {
         message: "Le mot de passe actuel est requis pour changer le mot de passe",

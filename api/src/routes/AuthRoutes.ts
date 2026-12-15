@@ -9,9 +9,18 @@ import {
     registerLimiter,
     resendVerificationLimiter,
     resetPasswordLimiter,
+    signupCodeIpLimiter,
+    signupCodeLimiter,
+    signupVerifyLimiter,
     totpLimiter,
 } from "../middlewares/RateLimiter";
-import { forgotPasswordSchema, resetPasswordSchema } from "../validations/UserValidations";
+import {
+    forgotPasswordSchema,
+    resetPasswordSchema,
+    signupCodeSchema,
+    signupCompleteSchema,
+    signupVerifySchema,
+} from "../validations/UserValidations";
 import {
     loginUserSchema,
     registerUserSchema,
@@ -23,6 +32,26 @@ const router = Router();
 const authController = new AuthController();
 
 router
+    // Inscription V3 : code à 6 chiffres par e-mail
+    .post(
+        "/signup/code",
+        signupCodeIpLimiter,
+        ValidateRequest(signupCodeSchema),
+        signupCodeLimiter,
+        authController.signupSendCode.bind(authController)
+    )
+    .post(
+        "/signup/verifier",
+        ValidateRequest(signupVerifySchema),
+        signupVerifyLimiter,
+        authController.signupVerifyCode.bind(authController)
+    )
+    .post(
+        "/signup/terminer",
+        registerLimiter,
+        ValidateRequest(signupCompleteSchema),
+        authController.signupComplete.bind(authController)
+    )
     .post(
         "/register",
         registerLimiter,

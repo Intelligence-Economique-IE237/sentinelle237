@@ -38,3 +38,15 @@ export const uploadLogo = multer({
     },
     limits: { fileSize: 1024 * 1024 },
 });
+
+/** Photo de profil : gardée en mémoire puis recompressée par sharp (10 Mo au plus avant compression). */
+export const AVATAR_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif"];
+
+export const uploadAvatar = multer({
+    storage: multer.memoryStorage(),
+    fileFilter: (_req, file, cb) => {
+        if (!AVATAR_MIME_TYPES.includes(file.mimetype)) return cb(new Error("Formats acceptés : JPG, PNG, WEBP ou HEIC"));
+        cb(null, true);
+    },
+    limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+});

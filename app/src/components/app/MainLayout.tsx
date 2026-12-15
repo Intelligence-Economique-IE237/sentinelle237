@@ -25,8 +25,6 @@ import {
   User as UserIcon,
   X,
   Compass,
-  Home,
-  Clapperboard,
 } from "lucide-react"
 import { MMenu, MMenuContent, MMenuItem, MMenuSeparator, MMenuTrigger } from "@/components/mira/menu"
 import { toast } from "@/components/mira/toast-manager"
@@ -37,15 +35,17 @@ import { disablePushOnLogout } from "@/lib/push"
 import { useGuide } from "@/components/guide/guide-context"
 import { getCategoriesFlux, getMyFluxes, toggleEpingle, unsubscribeFlux } from "@/lib/api/feeds"
 import type { CategorieFlux, Flux } from "@/lib/api/types"
-import { LayoutGrid } from "lucide-react"
-import { MAvatar, MButton, MDialog, MDock, MIconButton } from "@/components/mira/mira"
+import { MAvatar, MButton, MDialog, MIconButton } from "@/components/mira/mira"
 import { cn } from "@/lib/utils"
 import { useScrollReveal } from "@/hooks/useScrollReveal"
 import { ThemeToggle } from "./ThemeToggle"
 import { AddFluxDialog } from "./AddFluxDialog"
 import { BrandMark } from "./BrandMark"
 import { promptInstall, useInstallAvailability, useOnline } from "@/lib/pwa"
+import { BarreOnglets } from "@/components/v3/BarreOnglets"
+import { BarreNav } from "@/components/v3/ui"
 import {
+  VIEW_META,
   isSameView,
   useMainNavigation,
   type ActiveNav,
@@ -55,6 +55,11 @@ import {
 
 interface MainLayoutProps {
   active: ActiveNav
+  /**
+   * En-tête mobile (maquette V3) : « aucun » quand l'écran dessine le sien (Accueil, Explorer, Profil),
+   * sinon une barre avec retour et titre (par défaut, titre de la vue).
+   */
+  mobileEntete?: "aucun" | { titre?: string; retour?: string }
   /** Fourni par Dashboard pour changer de vue sans changer de page. */
   onSelectView?: (view: SelectedView) => void
   counts?: NavCounts
@@ -84,7 +89,7 @@ const SOURCES_VIEWS: ActiveNav["type"][] = ["today", "feed", "later", "annotated
  * Coque commune de l'app, au même langage que l'admin :
  * en-tête avec onglets en pilule, panneau « Mes sources », dock flottant sur mobile.
  */
-export function MainLayout({ active, onSelectView, counts, children }: MainLayoutProps) {
+export function MainLayout({ active, onSelectView, counts, mobileEntete, children }: MainLayoutProps) {
   const go = useMainNavigation(onSelectView)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const navigate = useNavigate()
@@ -114,13 +119,22 @@ export function MainLayout({ active, onSelectView, counts, children }: MainLayou
   }
 
   const showSources = SOURCES_VIEWS.includes(active.type)
-  const openScroller = () => navigate("/?mode=defilement")
 
   return (
     <div ref={rootRef} className="relative isolate min-h-svh bg-m-bg font-sans text-m-ink antialiased">
-      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 md:px-8 md:pt-7 lg:pb-12">
-        {/* En-tête */}
-        <header className="flex items-center justify-between gap-3">
+      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-5 pt-[max(env(safe-area-inset-top),12px)] pb-[calc(83px+24px+env(safe-area-inset-bottom))] sm:px-6 md:px-8 md:pt-7 lg:pb-12">
+        {/* En-tête mobile V3 : barre de retour et titre (les écrans V3 dessinent le leur) */}
+        {mobileEntete !== "aucun" && (
+          <div className="-mb-2 lg:hidden">
+            <BarreNav
+              titre={mobileEntete?.titre ?? (active.type === "feed" ? active.feedName : VIEW_META[active.type].title)}
+              onRetour={() => (window.history.length > 1 ? navigate(-1) : navigate(mobileEntete?.retour ?? "/profil"))}
+              className="mt-2"
+            />
+          </div>
+        )}
+        {/* En-tête ordinateur */}
+        <header className="hidden items-center justify-between gap-3 lg:flex">
           <BrandMark className="min-w-0" />
           <nav aria-label="Navigation principale" className="hidden items-center gap-0.5 rounded-full bg-m-surface p-[5px] shadow-[var(--m-card-shadow)] lg:flex">
             {APP_NAV.map((item) => {
@@ -169,23 +183,8 @@ export function MainLayout({ active, onSelectView, counts, children }: MainLayou
         </div>
       </div>
 
-      {/* Dock flottant (mobile / tablette) */}
-      <MDock
-        className="lg:hidden"
-        items={[
-          { key: "today", label: "Aujourd’hui", icon: Home, active: isSameView(active, { type: "today" }), badge: counts?.today, onClick: () => go({ type: "today" }) },
-          { key: "defilement", label: "Mode défilement", icon: Clapperboard, onClick: openScroller },
-          { key: "alertes", label: "Alertes", icon: Bell, active: isSameView(active, { type: "alertes" }), badge: counts?.alertes, onClick: () => go({ type: "alertes" }) },
-          { key: "dossiers", label: "Enquêtes", icon: FolderSearch, active: isSameView(active, { type: "dossiers" }), onClick: () => go({ type: "dossiers" }) },
-          {
-            key: "plus",
-            label: "Menu et sources",
-            icon: LayoutGrid,
-            active: drawerOpen || !["today", "alertes", "dossiers"].includes(active.type),
-            onClick: () => setDrawerOpen(true),
-          },
-        ]}
-      />
+      {/* Onglets du bas (mobile / tablette) */}
+      <BarreOnglets className="lg:hidden" />
 
       {/* Tiroir (mobile / tablette) : navigation complète + sources */}
       <div className={cn("fixed inset-0 z-40 lg:hidden", drawerOpen ? "pointer-events-auto" : "pointer-events-none")} aria-hidden={!drawerOpen}>

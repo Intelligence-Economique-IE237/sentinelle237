@@ -24,6 +24,34 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
     }
 });
 
+const CATEGORIES = [
+    "politique", "economie", "societe", "securite", "sport", "sante", "technologie", "environnement", "culture", "international",
+] as const;
+const tendancesSchema = pageSchema.extend({ categorie: z.enum(CATEGORIES).optional() });
+
+/** Tendances : articles qui font le plus réagir ces derniers jours (onglet Tendances, catégories d'Explorer). */
+router.get("/tendances", async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+        if (!req.user) throw new HttpException(401, "Unauthorized");
+        const parsed = tendancesSchema.safeParse(req.query);
+        if (!parsed.success) throw new HttpValidationExceptions(parsed.error.issues.map((i) => `${i.path.join(".")} : ${i.message}`));
+        const { page, limit, categorie } = parsed.data;
+        res.status(200).json(await recoService.tendances(req.user.id_user, page, limit, categorie, categorie ? 14 : 3));
+    } catch (err) {
+        next(err);
+    }
+});
+
+/** Sujets les plus couverts sur 7 jours (bulles de l'écran Explorer). */
+router.get("/sujets", async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+        if (!req.user) throw new HttpException(401, "Unauthorized");
+        res.status(200).json({ sujets: await recoService.sujets(req.user.id_user) });
+    } catch (err) {
+        next(err);
+    }
+});
+
 /** « Réinitialiser mes préférences » : le fil repart de zéro. */
 router.post("/reinitialiser", async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
