@@ -3,11 +3,13 @@ import { Role } from "@prisma/client";
 import Auth, { type AuthRequest } from "../middlewares/Auth";
 import AdminStatsService from "../services/AdminStatsService";
 import RecoService from "../services/RecoService";
+import { MediaUpgradeService } from "../services/MediaUpgradeService";
 
 const router = Router();
 const authMiddleware = new Auth();
 const statsService = new AdminStatsService();
 const recoService = new RecoService();
+const mediaService = new MediaUpgradeService();
 
 router.get(
     "/stats",
@@ -18,6 +20,22 @@ router.get(
         } catch (err) {
             next(err);
         }
+    }
+);
+
+/** Images floues : rattrapage des images d'articles récents et des logos des sources (en arrière-plan). */
+router.post(
+    "/medias/ameliorer",
+    authMiddleware.verifyRoles([Role.admin]),
+    (_req: AuthRequest, res: Response) => {
+        res.status(202).json(mediaService.lancer());
+    }
+);
+router.get(
+    "/medias/ameliorer",
+    authMiddleware.verifyRoles([Role.admin]),
+    (_req: AuthRequest, res: Response) => {
+        res.status(200).json(mediaService.etat());
     }
 );
 

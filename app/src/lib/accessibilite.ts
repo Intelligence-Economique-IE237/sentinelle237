@@ -13,10 +13,16 @@ export type ReglagesA11y = {
   calme: boolean
   avanceAuto: boolean
   voix: boolean
+  /** Nom de la voix choisie (synthèse vocale du système), vide = voix française par défaut */
+  voixNom: string
+  /** Débit de lecture, 0,5 à 2 */
+  debit: number
+  /** Ton (hauteur) de la voix, 0,5 à 2 */
+  ton: number
 }
 
 const CLE = "s237-a11y"
-const DEFAUT: ReglagesA11y = { taille: 4, gras: false, contraste: false, calme: false, avanceAuto: false, voix: false }
+const DEFAUT: ReglagesA11y = { taille: 4, gras: false, contraste: false, calme: false, avanceAuto: false, voix: false, voixNom: "", debit: 1, ton: 1 }
 export const ECHELLES = [0.85, 0.92, 0.96, 1, 1.1, 1.2, 1.35]
 
 const abonnes = new Set<() => void>()
@@ -79,13 +85,45 @@ export function voixDisponible() {
   return typeof window !== "undefined" && "speechSynthesis" in window
 }
 
+/** Voix disponibles, les françaises d'abord. */
+export function listeVoix(): SpeechSynthesisVoice[] {
+  if (!voixDisponible()) return []
+  return [...window.speechSynthesis.getVoices()].sort(
+    (a, b) =>
+      Number(b.lang.toLowerCase().startsWith("fr")) - Number(a.lang.toLowerCase().startsWith("fr")) ||
+      a.name.localeCompare(b.name, "fr")
+  )
+}
+
+/** Recharge la liste quand le navigateur l'a chargée (Chrome la charge après coup). */
+export function useListeVoix(): SpeechSynthesisVoice[] {
+  return useSyncExternalStore(
+    (f) => {
+      if (!voixDisponible()) return () => {}
+      window.speechSynthesis.addEventListener("voiceschanged", f)
+      return () => window.speechSynthesis.removeEventListener("voiceschanged", f)
+    },
+    () => (voixDisponible() ? cacheVoix() : VIDE)
+  )
+}
+const VIDE: SpeechSynthesisVoice[] = []
+let dernierCache: { n: number; liste: SpeechSynthesisVoice[] } = { n: -1, liste: VIDE }
+function cacheVoix() {
+  const n = window.speechSynthesis.getVoices().length
+  if (n !== dernierCache.n) dernierCache = { n, liste: listeVoix() }
+  return dernierCache.liste
+}
+
 export function lireAVoixHaute(texte: string, onFin?: () => void) {
   if (!voixDisponible()) return
   window.speechSynthesis.cancel()
   const u = new SpeechSynthesisUtterance(texte)
-  u.lang = "fr-FR"
-  const fr = window.speechSynthesis.getVoices().find((v) => v.lang?.toLowerCase().startsWith("fr"))
-  if (fr) u.voice = fr
+  const voix = listeVoix()
+  const choisie = (courant.voixNom && voix.find((v) => v.name === courant.voixNom)) || voix.find((v) => v.lang.toLowerCase().startsWith("fr"))
+  if (choisie) u.voice = choisie
+  u.lang = choisie?.lang ?? "fr-FR"
+  u.rate = Math.min(2, Math.max(0.5, courant.debit))
+  u.pitch = Math.min(2, Math.max(0.5, courant.ton))
   u.onend = () => onFin?.()
   u.onerror = () => onFin?.()
   window.speechSynthesis.speak(u)

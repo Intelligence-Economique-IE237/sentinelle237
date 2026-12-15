@@ -222,7 +222,7 @@ export default function Login() {
     <EcranEtape
       navTitre="Connexion"
       navSousTitre="Étape 1 sur 2"
-      onRetour={() => navigate("/bienvenue")}
+      onRetour={window.matchMedia("(min-width: 1024px)").matches ? undefined : () => navigate("/bienvenue")}
       titre="Ton adresse e-mail"
       sousTitre="Celle que tu as utilisée pour créer ton compte."
       onSubmit={validerMail}

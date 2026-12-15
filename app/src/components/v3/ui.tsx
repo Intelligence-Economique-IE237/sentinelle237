@@ -137,20 +137,52 @@ export function EcranEtape({
 }) {
   const Corps = onSubmit ? "form" : "div"
   return (
-    <div className="min-h-svh bg-fond text-encre">
+    <CadreCompte>
       <Corps
         onSubmit={onSubmit}
         noValidate={onSubmit ? true : undefined}
-        className="mx-auto flex min-h-svh w-full max-w-[440px] flex-col px-5 pt-[max(12px,env(safe-area-inset-top))] pb-[max(34px,env(safe-area-inset-bottom))] md:pt-16"
+        className="mx-auto flex min-h-svh w-full max-w-[440px] flex-col px-5 pt-[max(12px,env(safe-area-inset-top))] pb-[max(34px,env(safe-area-inset-bottom))] lg:min-h-0 lg:py-16"
       >
         <BarreNav titre={navTitre} sousTitre={navSousTitre} onRetour={onRetour} className="mt-2" />
         <h1 className="mt-6 ty-lt text-balance">{titre}</h1>
         {sousTitre && <p className="mt-2 ty-sub text-encre2">{sousTitre}</p>}
         <div className="mt-8 flex flex-col gap-4">{children}</div>
-        <div className="min-h-8 flex-1" />
-        {pied}
+        <div className="min-h-8 flex-1 lg:hidden" />
+        <div className="lg:mt-10">{pied}</div>
       </Corps>
+    </CadreCompte>
+  )
+}
+
+/**
+ * Cadre des écrans de compte. Téléphone : plein écran. Ordinateur : toute la largeur,
+ * avec à gauche le panneau de la marque et à droite le formulaire centré.
+ */
+export function CadreCompte({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-svh bg-fond text-encre lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <PanneauMarque />
+      <div className="lg:flex lg:min-h-svh lg:items-center lg:justify-center">{children}</div>
     </div>
+  )
+}
+
+function PanneauMarque() {
+  return (
+    <aside aria-hidden className="relative hidden overflow-hidden bg-[#15151c] text-white lg:flex lg:min-h-svh lg:flex-col lg:p-14">
+      <span className="absolute -top-24 -right-24 size-[440px] rounded-full bg-peche" />
+      <span className="absolute top-[46%] -left-20 size-[300px] rounded-full bg-sarc" />
+      <span className="absolute top-[60%] left-[42%] size-[220px] rounded-full bg-[#4b4ba4]" />
+      <span className="relative">
+        <Marque inverse />
+      </span>
+      <div className="flex-1" />
+      <div className="relative max-w-[460px]">
+        <p className="ty-t2 font-light">Bienvenue sur</p>
+        <p className="mt-1 text-[48px] leading-[56px] font-semibold">Sentinelle237</p>
+        <p className="mt-3 ty-body text-white/85">Tes sources, ta zone et tes notes de veille, au même endroit.</p>
+      </div>
+    </aside>
   )
 }
 
@@ -438,15 +470,15 @@ export function Demarrage() {
     <div
       role="status"
       aria-label="Chargement de Sentinelle237"
-      className="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-4 bg-pri text-surpri"
+      className="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-4 bg-[#4b4ba4] text-white lg:bg-fond lg:text-transparent"
     >
-      <span className="flex size-20 items-center justify-center rounded-[22px] bg-white">
+      <span className="flex size-20 items-center justify-center rounded-[22px] bg-white lg:hidden">
         <img src="/icons/logo-mark.png" alt="" className="h-11" />
       </span>
-      <p className="mt-2 ty-t1">
+      <p className="mt-2 ty-t1 lg:hidden">
         Sentinelle<span className="font-light">237</span>
       </p>
-      <p className="ty-sub opacity-80">L’intelligence économique au quotidien</p>
+      <p className="ty-sub opacity-80 lg:hidden">L’intelligence économique au quotidien</p>
     </div>
   )
 }

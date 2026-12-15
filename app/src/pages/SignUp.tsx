@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { Check } from "lucide-react"
 import {
   Bouton,
+  CadreCompte,
   Champ,
   ChampCode,
   ChampMotDePasse,
@@ -159,15 +160,15 @@ export default function SignUp() {
   if (etape === "pret") {
     const prenom = nom.split(/\s+/)[0]
     return (
-      <div className="min-h-svh bg-fond text-encre">
-        <div className="mx-auto flex min-h-svh w-full max-w-[440px] flex-col px-5 pt-[max(12px,env(safe-area-inset-top))] pb-[max(34px,env(safe-area-inset-bottom))] md:pt-16">
+      <CadreCompte>
+        <div className="mx-auto flex min-h-svh w-full max-w-[440px] flex-col px-5 pt-[max(12px,env(safe-area-inset-top))] pb-[max(34px,env(safe-area-inset-bottom))] lg:min-h-0 lg:py-16">
           <h1 className="mt-24 ty-lt" tabIndex={-1} ref={(el) => el?.focus()}>
             C’est prêt, {prenom} !
           </h1>
           <p className="mt-2 max-w-[300px] ty-sub text-encre2">
             Ton compte est créé. Choisissons maintenant les sources que tu veux surveiller.
           </p>
-          <div aria-hidden className="relative mt-10 h-[360px] overflow-hidden">
+          <div aria-hidden className="relative mt-10 h-[360px] overflow-hidden lg:hidden">
             <span className="absolute top-0 -right-16 size-[220px] rounded-full bg-peche" />
             <span className="absolute top-28 left-0 size-[152px] rounded-full bg-sarc" />
             <span className="absolute top-48 left-32 flex size-32 items-center justify-center rounded-full bg-pri">
@@ -179,7 +180,7 @@ export default function SignUp() {
           <div className="flex-1" />
           <Bouton onClick={() => navigate("/", { replace: true })}>Choisir mes sources</Bouton>
         </div>
-      </div>
+      </CadreCompte>
     )
   }
 
@@ -366,7 +367,7 @@ export default function SignUp() {
     <EcranEtape
       navTitre="Inscription"
       navSousTitre="Étape 1 sur 4"
-      onRetour={() => navigate("/bienvenue")}
+      onRetour={() => navigate(window.matchMedia("(min-width: 1024px)").matches ? "/login" : "/bienvenue")}
       titre="Ton adresse e-mail"
       sousTitre="On t’envoie un code à 6 chiffres pour vérifier qu’elle est bien à toi."
       onSubmit={validerMail}

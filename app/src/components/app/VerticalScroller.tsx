@@ -203,7 +203,7 @@ function Slide({
       <span aria-hidden className="absolute inset-0 bg-[#101016]/40" />
 
       {/* Actions */}
-      <div className="absolute right-3 bottom-[214px] flex flex-col items-center gap-4">
+      <div className="absolute top-[calc(max(env(safe-area-inset-top),12px)+64px)] right-3 bottom-[214px] flex flex-col items-center justify-end gap-[clamp(4px,1.6dvh,16px)]">
         {RAIL.map(({ value, label, icon: Icon }) => {
           const actif = article.reaction === value
           return (
@@ -214,7 +214,7 @@ function Slide({
               onClick={() => handlers.onReact(article, actif ? null : value, "defilement")}
               className="flex w-[72px] cursor-pointer flex-col items-center gap-1 text-[11px] leading-[13px] font-medium"
             >
-              <span className={cn("flex size-12 items-center justify-center rounded-full", actif ? "bg-[#4b4ba4]" : VERRE)}>
+              <span className={cn("flex size-[clamp(40px,6dvh,48px)] items-center justify-center rounded-full", actif ? "bg-[#4b4ba4]" : VERRE)}>
                 <Icon className="size-[22px]" strokeWidth={2} fill={actif && value === "aime" ? "currentColor" : "none"} />
               </span>
               {label}
@@ -227,7 +227,7 @@ function Slide({
           onClick={(e) => handlers.onToggleSaved(article.id_article, e)}
           className="flex w-[72px] cursor-pointer flex-col items-center gap-1 text-[11px] leading-[13px] font-medium"
         >
-          <span className={cn("flex size-12 items-center justify-center rounded-full", article.savedForLater ? "bg-[#4b4ba4]" : VERRE)}>
+          <span className={cn("flex size-[clamp(40px,6dvh,48px)] items-center justify-center rounded-full", article.savedForLater ? "bg-[#4b4ba4]" : VERRE)}>
             <Bookmark className="size-[22px]" strokeWidth={2} fill={article.savedForLater ? "currentColor" : "none"} />
           </span>
           Plus tard
@@ -237,7 +237,7 @@ function Slide({
           onClick={() => handlers.onShare(article, "defilement")}
           className="flex w-[72px] cursor-pointer flex-col items-center gap-1 text-[11px] leading-[13px] font-medium"
         >
-          <span className={cn("flex size-12 items-center justify-center rounded-full", VERRE)}>
+          <span className={cn("flex size-[clamp(40px,6dvh,48px)] items-center justify-center rounded-full", VERRE)}>
             <Share2 className="size-[22px]" strokeWidth={2} />
           </span>
           Partager
@@ -251,7 +251,7 @@ function Slide({
             <span className="line-clamp-2">{raison}</span>
           </span>
         )}
-        <h2 className="mt-3 line-clamp-4 text-[calc(24px*var(--ts,1))] leading-[calc(30px*var(--ts,1))] font-semibold text-pretty">
+        <h2 className="mt-3 line-clamp-3 text-[calc(24px*var(--ts,1))] [@media(min-height:740px)]:line-clamp-4 leading-[calc(30px*var(--ts,1))] font-semibold text-pretty">
           {article.title}
         </h2>
         <p className="mt-3 flex items-center gap-2 ty-foot">

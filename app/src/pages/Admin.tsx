@@ -1,75 +1,114 @@
 import { useRef, useState } from "react"
-import { useNavigate } from "react-router-dom"
-import { ArrowUpRight, Brain, LayoutDashboard, Rss, Sparkles, Tag, Users } from "lucide-react"
-import { AdminOverviewTab } from "@/components/AdminOverviewTab"
+import { Link, Navigate } from "react-router-dom"
+import { ArrowLeft, Brain, LayoutDashboard, Rss, Sparkles, Tag, Users } from "lucide-react"
 import { AdminUsersTab } from "@/components/AdminUsersTab"
 import { AdminFluxTab } from "@/components/AdminFluxTab"
 import { AdminCategoriesTab } from "@/components/AdminCategoriesTab"
 import { AdminMLTab } from "@/components/AdminMLTab"
 import { AdminRecoTab } from "@/components/AdminRecoTab"
-import { MAvatar, MDock, MIconButton, MSegmented } from "@/components/mira/mira"
+import { AdminVueEnsemble } from "@/components/v3/AdminVueEnsemble"
+import { Avatar } from "@/components/v3/Avatar"
 import { useAuth } from "@/context/AuthContext"
 import { useScrollReveal } from "@/hooks/useScrollReveal"
-import { ThemeToggle } from "@/components/app/ThemeToggle"
+import { cn } from "@/lib/utils"
 
 export type AdminView = "overview" | "users" | "flux" | "categories" | "reco" | "ml"
 
-const NAV_ITEMS: { view: AdminView; label: string; short: string; icon: typeof LayoutDashboard }[] = [
-  { view: "overview", label: "Vue d'ensemble", short: "Aperçu", icon: LayoutDashboard },
-  { view: "users", label: "Utilisateurs", short: "Comptes", icon: Users },
-  { view: "flux", label: "Flux", short: "Flux", icon: Rss },
-  { view: "categories", label: "Catégories", short: "Catégories", icon: Tag },
-  { view: "reco", label: "Recommandation", short: "Reco", icon: Sparkles },
-  { view: "ml", label: "Modèle ML", short: "ML", icon: Brain },
+const NAV: { view: AdminView; label: string; icon: typeof LayoutDashboard }[] = [
+  { view: "overview", label: "Vue d’ensemble", icon: LayoutDashboard },
+  { view: "users", label: "Utilisateurs", icon: Users },
+  { view: "flux", label: "Flux", icon: Rss },
+  { view: "categories", label: "Catégories", icon: Tag },
+  { view: "reco", label: "Recommandation", icon: Sparkles },
+  { view: "ml", label: "Modèle ML", icon: Brain },
 ]
 
-/** Panneau d'administration — V2 (modèle « Resq.io »), en mode jour ou nuit. */
+/** Administration V3 (maquette « Admin », modèle Bace) : barre latérale, contenu, jour et nuit. */
 export default function Admin() {
   const [selected, setSelected] = useState<AdminView>("overview")
   const { user } = useAuth()
-  const navigate = useNavigate()
-
   const rootRef = useRef<HTMLDivElement>(null)
   useScrollReveal(rootRef)
 
+  if (user && user.role !== "admin") return <Navigate to="/" replace />
+
   return (
-    <div ref={rootRef} className="min-h-svh bg-m-bg font-sans text-m-ink antialiased">
-      <div className="mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 pt-[max(env(safe-area-inset-top),16px)] pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 md:px-8 md:pt-7 md:pb-10">
-        {/* En-tête */}
-        <header className="flex items-center justify-between gap-3">
-          <span className="text-[20px] font-bold tracking-[-0.02em]">
-            sentinelle237<span className="font-medium text-m-soft"> admin</span>
+    <div ref={rootRef} className="min-h-svh bg-fond text-encre antialiased lg:flex">
+      {/* Barre latérale (ordinateur) */}
+      <aside className="sticky top-0 hidden h-svh w-[260px] shrink-0 flex-col gap-6 overflow-y-auto border-r border-ligne px-5 py-7 lg:flex">
+        <div className="flex items-center gap-2.5 px-1">
+          <span className="flex size-8 items-center justify-center rounded-[9px] bg-white ring-1 ring-ligne">
+            <img src="/icons/logo-mark.png" alt="" className="h-5" />
           </span>
-
-          <MSegmented
-            className="hidden lg:flex"
-            value={selected}
-            onChange={setSelected}
-            items={NAV_ITEMS.map((i) => ({ value: i.view, label: i.label }))}
-            itemClassName="h-9 px-[18px]"
-          />
-          <MSegmented
-            className="hidden md:flex lg:hidden"
-            value={selected}
-            onChange={setSelected}
-            items={NAV_ITEMS.map((i) => ({ value: i.view, label: i.short }))}
-            itemClassName="h-9 px-3"
-          />
-
-          <div className="flex shrink-0 items-center gap-2.5">
-            <ThemeToggle />
-            <MIconButton
-              label="Retour à l’application"
-              onClick={() => navigate("/")}
+          <span className="ty-hl text-[19px]">
+            Sentinelle<span className="font-light">237</span>
+          </span>
+          <span className="ml-auto rounded-full bg-pri12 px-2 ty-cap text-pri">Admin</span>
+        </div>
+        <nav aria-label="Administration" className="flex flex-col gap-0.5">
+          {NAV.map(({ view, label, icon: Icon }) => (
+            <button
+              key={view}
+              type="button"
+              aria-current={selected === view ? "page" : undefined}
+              onClick={() => setSelected(view)}
+              className={cn(
+                "flex min-h-10 cursor-pointer items-center gap-3 rounded-[10px] px-3 text-left ty-sub hover:bg-groupe",
+                selected === view && "bg-groupe font-medium"
+              )}
             >
-              <ArrowUpRight />
-            </MIconButton>
-            <MAvatar name={user?.pseudo} className="size-11 text-[13px]" />
+              <Icon className="size-[18px]" strokeWidth={1.8} aria-hidden />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="flex-1" />
+        <Link to="/" className="flex min-h-10 items-center gap-3 rounded-[10px] px-3 ty-sub hover:bg-groupe">
+          <ArrowLeft className="size-[18px]" strokeWidth={1.8} aria-hidden />
+          Retour à l’application
+        </Link>
+        {user && (
+          <div className="flex items-center gap-3 rounded-[12px] border border-ligne p-2.5">
+            <Avatar user={user} taille={32} />
+            <span className="min-w-0">
+              <span className="block truncate ty-foot font-semibold">{user.pseudo}</span>
+              <span className="block truncate ty-cap font-normal text-encre2">{user.mail}</span>
+            </span>
           </div>
-        </header>
+        )}
+      </aside>
 
-        <main className="flex flex-col gap-6">
-          {selected === "overview" && <AdminOverviewTab pseudo={user?.pseudo} onNavigate={setSelected} />}
+      <div className="min-w-0 flex-1">
+        {/* En-tête et onglets (mobile, tablette) */}
+        <div className="sticky top-0 z-20 border-b border-ligne bg-fond pt-[max(env(safe-area-inset-top),8px)] lg:hidden">
+          <div className="flex h-11 items-center gap-3 px-5">
+            <Link to="/profil" aria-label="Retour à l’application" className="flex size-11 items-center justify-center rounded-full bg-champ">
+              <ArrowLeft className="size-[18px]" />
+            </Link>
+            <p className="flex-1 text-center ty-hl">Administration</p>
+            <span className="size-11" />
+          </div>
+          <div role="tablist" aria-label="Administration" className="flex gap-6 overflow-x-auto px-5 [scrollbar-width:none]">
+            {NAV.map(({ view, label }) => (
+              <button
+                key={view}
+                type="button"
+                role="tab"
+                aria-selected={selected === view}
+                onClick={() => setSelected(view)}
+                className={cn(
+                  "min-h-11 shrink-0 cursor-pointer pb-2 ty-call whitespace-nowrap",
+                  selected === view ? "font-semibold text-pri shadow-[inset_0_-2px_0_var(--color-pri)]" : "text-encre2"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-5 pt-6 pb-16 sm:px-6 md:px-8 lg:px-10 lg:pt-8">
+          {selected === "overview" && <AdminVueEnsemble onVoirFlux={() => setSelected("flux")} />}
           {selected === "users" && <AdminUsersTab />}
           {selected === "flux" && <AdminFluxTab />}
           {selected === "categories" && <AdminCategoriesTab />}
@@ -77,18 +116,6 @@ export default function Admin() {
           {selected === "ml" && <AdminMLTab />}
         </main>
       </div>
-
-      {/* Dock flottant (mobile) */}
-      <MDock
-        className="md:hidden"
-        items={NAV_ITEMS.map(({ view, label, icon }) => ({
-          key: view,
-          label,
-          icon,
-          active: view === selected,
-          onClick: () => setSelected(view),
-        }))}
-      />
     </div>
   )
 }

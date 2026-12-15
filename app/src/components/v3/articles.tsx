@@ -19,7 +19,7 @@ export function PastilleSource({ nom, logo, className }: { nom: string; logo?: s
   if (logo && !casse) {
     return (
       <span aria-hidden className={cn("flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-ligne", className)}>
-        <img src={logo} alt="" className="size-[72%] object-contain" onError={() => setCasse(true)} />
+        <img src={logo} alt="" className="size-[86%] object-contain" referrerPolicy="no-referrer" onError={() => setCasse(true)} />
       </span>
     )
   }
@@ -37,16 +37,42 @@ export function PastilleSource({ nom, logo, className }: { nom: string; logo?: s
 export function ImageArticle({ src, className, teinteNom }: { src: string | null; className?: string; teinteNom: string }) {
   const [casse, setCasse] = useState(false)
   if (!src || casse) return <span aria-hidden className={cn(teinte(teinteNom), "opacity-60", className)} />
-  return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setCasse(true)} className={cn("object-cover", className)} />
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setCasse(true)}
+      className={cn("object-cover", className)}
+    />
+  )
 }
 
 /* ------------------------------------------------------------------ */
 /* Carte « à la une » : photo pleine, titre en blanc                   */
 /* ------------------------------------------------------------------ */
 
-export function CarteUne({ article, handlers, etiquette }: { article: DisplayArticle; handlers: ArticleHandlers; etiquette?: string }) {
+export function CarteUne({
+  article,
+  handlers,
+  etiquette,
+  large,
+}: {
+  article: DisplayArticle
+  handlers: ArticleHandlers
+  etiquette?: string
+  /** Carte de la grille « à la une » sur ordinateur (pleine largeur de sa colonne). */
+  large?: boolean
+}) {
   return (
-    <article className="relative h-[340px] w-[min(310px,82vw)] shrink-0 snap-start overflow-hidden rounded-[24px] bg-[#34343f] md:w-[360px]">
+    <article
+      className={cn(
+        "relative shrink-0 snap-start overflow-hidden rounded-[24px] bg-[#34343f]",
+        large ? "h-[320px] w-full" : "h-[340px] w-[min(310px,82vw)] md:w-[360px]"
+      )}
+    >
       <button
         type="button"
         onClick={() => handlers.onOpen(article)}
@@ -84,9 +110,9 @@ export function CarteUne({ article, handlers, etiquette }: { article: DisplayArt
 }
 
 /** Rangée horizontale de cartes à la une, avec accroche au défilement. */
-export function RangeeUne({ children, label }: { children: React.ReactNode; label: string }) {
+export function RangeeUne({ children, label, className, tour }: { children: React.ReactNode; label: string; className?: string; tour?: string }) {
   return (
-    <section aria-label={label} className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:px-0">
+    <section aria-label={label} data-tour={tour} className={cn("-mx-5 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:px-0", className)}>
       <div className="flex snap-x snap-mandatory scroll-px-5 gap-3">{children}</div>
     </section>
   )
@@ -99,7 +125,7 @@ export function RangeeUne({ children, label }: { children: React.ReactNode; labe
 export function LigneArticle({ article, handlers }: { article: DisplayArticle; handlers: ArticleHandlers }) {
   const react = (v: "aime" | "pertinent" | "pas_interesse") => handlers.onReact(article, article.reaction === v ? null : v, "fil")
   return (
-    <article className={cn("relative flex gap-3 border-b border-ligne py-4", article.read && "opacity-75")}>
+    <article className={cn("relative flex gap-3 border-b border-ligne py-4 lg:flex-row-reverse lg:gap-5 lg:py-5", article.read && "opacity-75")}>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 ty-foot text-encre2">
           <PastilleSource nom={article.feedName} logo={article.feedLogo} className="size-5 text-[9px]" />
@@ -108,11 +134,12 @@ export function LigneArticle({ article, handlers }: { article: DisplayArticle; h
           <span className="shrink-0">{timeAgo(article.publishedAt)}</span>
           {!article.read && <span className="size-2 shrink-0 rounded-full bg-pri" aria-label="Non lu" role="img" />}
         </div>
-        <h3 className="mt-1.5 line-clamp-3 ty-hl">
+        <h3 className="mt-1.5 line-clamp-3 ty-hl lg:ty-t3">
           <button type="button" onClick={() => handlers.onOpen(article)} className="cursor-pointer text-left after:absolute after:inset-0">
             {article.title}
           </button>
         </h3>
+        {article.excerpt && <p className="mt-1.5 hidden line-clamp-2 ty-sub text-encre2 lg:block">{article.excerpt}</p>}
         <div className="relative z-10 mt-2 flex items-center gap-1">
           {article.reco && <RecoBadge reco={article.reco} />}
           {article.reaction === "aime" && <Heart className="size-4 text-pri" fill="currentColor" aria-label="Tu aimes" />}
@@ -161,7 +188,11 @@ export function LigneArticle({ article, handlers }: { article: DisplayArticle; h
         </div>
       </div>
       {article.imageUrl && (
-        <ImageArticle src={article.imageUrl} teinteNom={article.feedName} className="size-[88px] shrink-0 rounded-[12px] bg-champ" />
+        <ImageArticle
+          src={article.imageUrl}
+          teinteNom={article.feedName}
+          className="size-[88px] shrink-0 rounded-[12px] bg-champ lg:h-[132px] lg:w-[200px] lg:rounded-[16px]"
+        />
       )}
     </article>
   )
@@ -197,6 +228,42 @@ export function SqueletteListe({ n = 4 }: { n?: number }) {
           <div className="size-[88px] animate-pulse rounded-[12px] bg-groupe" />
         </div>
       ))}
+    </div>
+  )
+}
+
+/** Liste d'articles V3 (vues d'une source, À lire plus tard, Annotées). */
+export function ListeArticlesV3({
+  articles,
+  handlers,
+  loading,
+  hasMore,
+  onReveal,
+  empty,
+}: {
+  articles: DisplayArticle[]
+  handlers: ArticleHandlers
+  loading?: boolean
+  hasMore?: boolean
+  onReveal?: () => void
+  empty?: React.ReactNode
+  groupByDate?: boolean
+  step?: number
+}) {
+  if (loading && articles.length === 0) return <SqueletteListe />
+  if (articles.length === 0) return <div className="py-6">{empty}</div>
+  return (
+    <div>
+      {articles.map((a) => (
+        <div key={a.id_article}>
+          <LigneArticle article={a} handlers={handlers} />
+          {a.annotation && (
+            <p className="-mt-2 mb-3 border-l-2 border-pri pl-3 ty-sub text-encre2 italic">{a.annotation}</p>
+          )}
+        </div>
+      ))}
+      {hasMore && onReveal && <FinDeListe onReveal={onReveal} actif={!loading} />}
+      {loading && <SqueletteListe n={2} />}
     </div>
   )
 }

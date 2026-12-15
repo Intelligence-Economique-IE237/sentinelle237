@@ -437,7 +437,14 @@ model ModelePdf {
   user_id        String
   user           User            @relation(fields: [user_id], references: [id_user], onDelete: Cascade)
   nom            String
-  chemin_fichier String
+  // Ancien stockage sur disque (null pour les modèles V3, stockés dans `contenu`)
+  chemin_fichier String?
+  /// "pdf" ou "docx"
+  type           String          @default("pdf")
+  contenu        Bytes?
+  taille         Int?
+  /// Type de note : revue_de_presse, note_synthese, note_veille, note_alerte, note_profil
+  type_note      String          @default("revue_de_presse")
   createdAt      DateTime        @default(now())
   revues         RevueDePresse[]
 
@@ -452,7 +459,11 @@ model RevueDePresse {
   modele         ModelePdf @relation(fields: [modele_id], references: [id_modele])
   dossier_id     String?
   titre          String
-  chemin_fichier String
+  chemin_fichier String?
+  contenu        Bytes?
+  /// "pdf" ou "docx" (même format que le modèle)
+  format         String    @default("pdf")
+  nb_articles    Int?
   createdAt      DateTime  @default(now())
 
   @@map("revues_de_presse")

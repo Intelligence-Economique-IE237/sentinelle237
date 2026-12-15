@@ -1,18 +1,19 @@
-import { useMemo, useState } from "react"
-import { Link } from "react-router-dom"
-import { Bell, Compass, Plus } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
+import { Bell, Compass, Plus, Search } from "lucide-react"
 import type { ArticleHandlers } from "@/components/app/articles"
 import type { DisplayArticle } from "@/components/app/articleUtils"
 import { AddFluxDialog } from "@/components/app/AddFluxDialog"
 import { useCachedFetch } from "@/hooks/useCachedFetch"
 import { useServerInfinite } from "@/hooks/useInfiniteReveal"
-import { getCategoriesFlux } from "@/lib/api/feeds"
-import { getTendancesPage, type TendanceArticle } from "@/lib/api/reco"
-import type { CategorieFlux, Flux, User } from "@/lib/api/types"
+import { getAllFluxSuggestions, getCategoriesFlux, subscribeToFlux } from "@/lib/api/feeds"
+import { CATEGORIES_ARTICLE, getSujets, getTendancesPage, type TendanceArticle } from "@/lib/api/reco"
+import type { CategorieFlux, Flux, FluxSuggestion, User } from "@/lib/api/types"
 import { codePays, porteeFlux, regionDeVille, type Zone } from "@/lib/zones"
 import { cn } from "@/lib/utils"
 import { CarteUne, FinDeListe, LigneArticle, PastilleSource, RangeeUne, SqueletteListe } from "./articles"
-import { Bouton, BoutonRond } from "./ui"
+import { Bouton, BoutonRond, Spinner } from "./ui"
+import { timeAgo } from "@/components/app/articleUtils"
 
 export type Onglet = "pour-toi" | "zone" | "suivis" | "tendances"
 const ONGLETS: { id: Onglet; label: string }[] = [
@@ -55,6 +56,9 @@ export function AccueilV3({
 }) {
   const [onglet, setOnglet] = useState<Onglet>("pour-toi")
   const [ajout, setAjout] = useState(false)
+  const navigate = useNavigate()
+  const [q, setQ] = useState("")
+  const { data: sujets } = useCachedFetch("sujets", getSujets, 10 * 60 * 1000)
   const { data: categories } = useCachedFetch<CategorieFlux[]>("categories-flux", getCategoriesFlux, 30 * 60 * 1000)
   const categoriesById = useMemo(() => Object.fromEntries((categories ?? []).map((c) => [c.id_categorie, c])), [categories])
 
@@ -106,7 +110,15 @@ export function AccueilV3({
 
   // Cartes à la une : les premiers articles illustrés, le reste en liste
   const une = liste.items.filter((a) => a.imageUrl).slice(0, 5)
-  const idsUne = new Set(une.map((a) => a.id_article))
+  // Sur ordinateur, seules les deux premières cartes sont « à la une » : les suivantes restent dans la liste
+  const [large, setLarge] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches)
+  useEffect(() => {
+    const m = window.matchMedia("(min-width: 1024px)")
+    const f = () => setLarge(m.matches)
+    m.addEventListener("change", f)
+    return () => m.removeEventListener("change", f)
+  }, [])
+  const idsUne = new Set((large ? une.slice(0, 2) : une).map((a) => a.id_article))
   const reste = liste.items.filter((a) => !idsUne.has(a.id_article))
   const uneZone = onglet === "pour-toi" ? articlesZone.slice(0, 2) : []
 
@@ -118,7 +130,55 @@ export function AccueilV3({
         : "Aucun article pour l’instant. Reviens un peu plus tard."
 
   return (
-    <div className="flex flex-col">
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="flex min-w-0 flex-col">
+      {/* En-tête (ordinateur) : recherche, alertes, sujets en hashtags */}
+      <div className="hidden lg:block">
+        <div className="flex items-center gap-3">
+          <form
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (q.trim()) navigate(`/recherche?q=${encodeURIComponent(q.trim())}`)
+            }}
+            className="flex h-11 flex-1 items-center gap-2 rounded-[12px] bg-groupe px-3"
+          >
+            <Search className="size-[18px] shrink-0 text-encre2" aria-hidden />
+            <label htmlFor="accueil-q" className="sr-only">
+              Rechercher
+            </label>
+            <input
+              id="accueil-q"
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Rechercher un sujet, une source, une zone"
+              className="min-w-0 flex-1 bg-transparent ty-call text-encre outline-none placeholder:text-encre3"
+            />
+          </form>
+          <BoutonRond aria-label="Ajouter une source" data-tour="add-flux-bureau" onClick={() => setAjout(true)}>
+            <Plus className="size-5" strokeWidth={2} />
+          </BoutonRond>
+          <BoutonRond aria-label="Alertes" onClick={onAlertes}>
+            <Bell className="size-5" strokeWidth={1.8} />
+          </BoutonRond>
+        </div>
+        {(sujets ?? []).length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {(sujets ?? []).slice(0, 6).map((s) => (
+              <Link
+                key={s.categorie}
+                to={`/explorer?categorie=${s.categorie}`}
+                className="flex h-9 items-center rounded-full border border-ligne px-3.5 ty-sub text-encre hover:bg-groupe"
+              >
+                <span className="mr-1 text-pri">#</span>
+                {CATEGORIES_ARTICLE[s.categorie]}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* En-tête (mobile) */}
       <div className="flex h-11 items-center gap-3 lg:hidden">
         <span className="flex size-8 items-center justify-center rounded-[9px] bg-white ring-1 ring-ligne">
@@ -135,9 +195,9 @@ export function AccueilV3({
         </BoutonRond>
       </div>
 
-      {/* Sources suivies */}
-      <div className="-mx-5 mt-4 overflow-x-auto px-5 [scrollbar-width:none] lg:mx-0 lg:mt-0 lg:px-0">
-        <ul className="flex gap-3" aria-label="Tes sources">
+      {/* Sources suivies (mobile) */}
+      <div className="-mx-5 mt-4 overflow-x-auto px-5 [scrollbar-width:none] lg:hidden">
+        <ul className="flex gap-3" aria-label="Tes sources" data-tour="sources-suivies">
           <li>
             <Link to="/explorer?vue=zones" className="flex w-16 flex-col items-center gap-1.5">
               <span className="flex size-16 items-center justify-center rounded-full bg-pri text-surpri">
@@ -160,7 +220,7 @@ export function AccueilV3({
       </div>
 
       {/* Onglets */}
-      <div role="tablist" aria-label="Fils d’articles" className="-mx-5 mt-4 flex gap-6 overflow-x-auto border-b border-ligne px-5 [scrollbar-width:none] lg:mx-0 lg:px-0">
+      <div role="tablist" aria-label="Fils d’articles" data-tour="onglets-fil" className="-mx-5 mt-4 flex gap-6 overflow-x-auto border-b border-ligne px-5 [scrollbar-width:none] lg:mx-0 lg:px-0">
         {ONGLETS.map((o) => (
           <button
             key={o.id}
@@ -201,7 +261,20 @@ export function AccueilV3({
         ) : (
           <>
             {une.length > 0 && (
-              <RangeeUne label="À la une">
+              <div className="hidden gap-4 lg:grid lg:grid-cols-2" data-tour="une-bureau">
+                {une.slice(0, 2).map((a, i) => (
+                  <CarteUne
+                    key={a.id_article}
+                    article={a}
+                    handlers={handlers}
+                    large
+                    etiquette={onglet === "tendances" ? `Tendance n°${i + 1}` : onglet === "zone" ? "Ma zone" : undefined}
+                  />
+                ))}
+              </div>
+            )}
+            {une.length > 0 && (
+              <RangeeUne label="À la une" className="lg:hidden" tour="carte-une">
                 {une.map((a) => (
                   <CarteUne
                     key={a.id_article}
@@ -269,6 +342,18 @@ export function AccueilV3({
         )}
       </div>
 
+    </div>
+
+      {/* Colonne de droite (ordinateur) */}
+      <ColonneDroite
+        user={user}
+        pourToi={pourToi.items}
+        handlers={handlers}
+        followed={feeds}
+        sujets={sujets ?? []}
+        onFeedsChanged={onFeedsChanged}
+      />
+
       <AddFluxDialog
         open={ajout}
         onOpenChange={setAjout}
@@ -297,4 +382,126 @@ function versDisplay(a: TendanceArticle): DisplayArticle {
     annotation: a.note ?? null,
     reaction: a.reaction ?? null,
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Colonne de droite (ordinateur) : sélection, catégories, sources     */
+/* ------------------------------------------------------------------ */
+
+function ColonneDroite({
+  user,
+  pourToi,
+  handlers,
+  followed,
+  sujets,
+  onFeedsChanged,
+}: {
+  user: User | null
+  pourToi: DisplayArticle[]
+  handlers: ArticleHandlers
+  followed: Flux[]
+  sujets: { categorie: keyof typeof CATEGORIES_ARTICLE; total: number }[]
+  onFeedsChanged: () => Promise<unknown> | void
+}) {
+  const { data: catalogue, refresh } = useCachedFetch<FluxSuggestion[]>("catalogue", () => getAllFluxSuggestions(), 10 * 60 * 1000)
+  const [enCours, setEnCours] = useState<string | null>(null)
+  const suivis = useMemo(() => new Set(followed.map((f) => f.id_flux)), [followed])
+  const zone: Zone = useMemo(() => {
+    const cp = codePays(user?.pays)
+    return { pays: user?.pays ?? "", codePays: cp, region: user?.region || regionDeVille(cp, user?.ville), ville: user?.ville ?? "" }
+  }, [user?.pays, user?.region, user?.ville])
+  // Sources recommandées : celles de la zone d'abord, non suivies
+  const recos = useMemo(() => {
+    const rang = { ville: 0, region: 1, pays: 2 } as const
+    return (catalogue ?? [])
+      .filter((f) => !f.isSubscribed && !suivis.has(f.id_flux))
+      .map((f) => ({ f, r: (() => { const p = porteeFlux(f, zone); return p ? rang[p] : 3 })() }))
+      .sort((a, b) => a.r - b.r || a.f.nom.localeCompare(b.f.nom, "fr"))
+      .slice(0, 4)
+      .map((x) => x.f)
+  }, [catalogue, suivis, zone])
+  const selection = pourToi.slice(0, 3)
+
+  async function suivre(f: FluxSuggestion) {
+    setEnCours(f.id_flux)
+    try {
+      await subscribeToFlux(f.id_flux)
+      await Promise.all([refresh(), onFeedsChanged()])
+    } finally {
+      setEnCours(null)
+    }
+  }
+
+  return (
+    <aside className="hidden self-start border-l border-ligne pl-8 lg:sticky lg:top-8 lg:block" aria-label="Suggestions" data-tour="colonne-droite">
+      {selection.length > 0 && (
+        <section aria-labelledby="titre-selection">
+          <h2 id="titre-selection" className="ty-t3">
+            Sélection pour toi
+          </h2>
+          <ul className="mt-3">
+            {selection.map((a) => (
+              <li key={a.id_article} className="border-b border-ligne py-3">
+                <p className="truncate ty-cap font-normal text-encre2">
+                  {a.feedName}
+                  {a.reco?.raison?.texte ? <span className="text-encre3"> · {a.reco.raison.texte}</span> : null}
+                </p>
+                <button type="button" onClick={() => handlers.onOpen(a)} className="mt-1 line-clamp-3 cursor-pointer text-left ty-hl hover:text-pri">
+                  {a.title}
+                </button>
+                <p className="mt-1 ty-cap font-normal text-encre3">{timeAgo(a.publishedAt)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {sujets.length > 0 && (
+        <section aria-labelledby="titre-categories" className="mt-8">
+          <h2 id="titre-categories" className="ty-t3">
+            Catégories
+          </h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {sujets.map((s) => (
+              <Link
+                key={s.categorie}
+                to={`/explorer?categorie=${s.categorie}`}
+                className="flex h-9 items-center rounded-full bg-groupe px-3.5 ty-sub text-encre hover:bg-pri12"
+              >
+                {CATEGORIES_ARTICLE[s.categorie]}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {recos.length > 0 && (
+        <section aria-labelledby="titre-recos" className="mt-8">
+          <h2 id="titre-recos" className="ty-t3">
+            Sources recommandées
+          </h2>
+          <ul className="mt-2">
+            {recos.map((f) => (
+              <li key={f.id_flux} className="flex min-h-14 items-center gap-3 border-b border-ligne py-2">
+                <PastilleSource nom={f.nom} logo={f.logo} className="size-9 text-[12px]" />
+                <span className="min-w-0 flex-1 truncate ty-sub font-medium">{f.nom}</span>
+                <button
+                  type="button"
+                  onClick={() => void suivre(f)}
+                  disabled={enCours === f.id_flux}
+                  aria-label={`Suivre ${f.nom}`}
+                  className="flex h-8 cursor-pointer items-center gap-1 rounded-full bg-pri px-3 ty-foot font-semibold text-surpri disabled:opacity-60"
+                >
+                  {enCours === f.id_flux ? <Spinner className="size-3" /> : "Suivre +"}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Link to="/explorer?vue=zones" className="mt-2 inline-flex min-h-11 items-center ty-sub font-medium text-pri">
+            Toutes les sources de ta zone
+          </Link>
+        </section>
+      )}
+    </aside>
+  )
 }

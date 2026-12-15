@@ -1,5 +1,5 @@
 /**
- * Primitives visuelles de Sentinelle237 — V2.
+ * Primitives visuelles de Sentinelle237, restylées en V3 (blanc, indigo, filets, typographie ty-*).
  * Les couleurs viennent des tokens `--color-m-*` (index.css) : thème clair pour l'app,
  * thème sombre pour l'admin (classe `.v2-dark` sur le conteneur).
  */
@@ -8,7 +8,7 @@ import { ChevronDownIcon, ChevronLeft, ChevronRight, XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "@/lib/utils"
-import { PageChromeContext, initials, mButtonClasses, type ButtonSize, type ButtonVariant } from "./mira-styles"
+import { initials, mButtonClasses, type ButtonSize, type ButtonVariant } from "./mira-styles"
 
 /* ------------------------------------------------------------------ */
 /* Cartes                                                              */
@@ -16,12 +16,14 @@ import { PageChromeContext, initials, mButtonClasses, type ButtonSize, type Butt
 
 type CardTone = "white" | "dark" | "ink" | "panel" | "surface"
 
+// V3 : fond blanc et filet, pas d'ombre ; « dark » devient l'aplat indigo, « surface » le gris des groupes
 const CARD_TONES: Record<CardTone, string> = {
-  white: "bg-m-surface text-m-ink shadow-[var(--m-card-shadow)]",
-  dark: "bg-m-feature text-white",
-  ink: "bg-m-ink text-m-bg",
-  panel: "bg-m-surface text-m-ink shadow-[var(--m-card-shadow)]",
-  surface: "bg-m-surface-2 text-m-ink",
+  // Téléphone : section à plat sur le fond blanc ; ordinateur : bloc à filet
+  white: "bg-fond text-encre md:border md:border-ligne max-md:rounded-none max-md:p-0",
+  dark: "bg-pri text-surpri",
+  ink: "bg-encre text-fond",
+  panel: "bg-fond text-encre md:border md:border-ligne max-md:rounded-none max-md:p-0",
+  surface: "bg-groupe text-encre",
 }
 
 export function MCard({
@@ -62,9 +64,9 @@ export function MCardHeader({
   return (
     <header className={cn("flex items-start justify-between gap-4", className)}>
       <div className="min-w-0">
-        <h2 className="text-[17px] leading-tight font-semibold tracking-[-0.01em]">{title}</h2>
+        <h2 className="ty-t3">{title}</h2>
         {subtitle && (
-          <p className={cn("mt-1 max-w-[48ch] text-[13px] leading-[1.5] text-pretty", dark ? "text-white/70" : "text-m-soft")}>
+          <p className={cn("mt-1 max-w-[56ch] ty-foot text-pretty", dark ? "opacity-80" : "text-encre2")}>
             {subtitle}
           </p>
         )}
@@ -74,10 +76,10 @@ export function MCardHeader({
   )
 }
 
-/** Sous-carte (tuile interne). */
+/** Bloc interne : séparé par un filet (V3 : pas de carte dans une carte). */
 export function MTile({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("flex min-w-0 flex-col rounded-[16px] bg-m-surface-2 p-4", className)} {...props}>
+    <div className={cn("flex min-w-0 flex-col border-t border-ligne pt-4", className)} {...props}>
       {children}
     </div>
   )
@@ -90,13 +92,13 @@ export function MTile({ className, children, ...props }: React.HTMLAttributes<HT
 export type PillTone = "lime" | "sand" | "peach" | "neutral" | "dark" | "glass" | "white"
 
 const PILL_TONES: Record<PillTone, string> = {
-  lime: "bg-m-lime text-m-ink",
-  sand: "bg-m-sand text-m-ink",
-  peach: "bg-m-peach text-m-orange-text",
-  neutral: "bg-m-surface-3 text-m-strong",
-  dark: "bg-m-shiraz text-white",
+  lime: "bg-pri12 text-pri",
+  sand: "bg-peche25 text-encre",
+  peach: "bg-peche25 text-encre",
+  neutral: "bg-groupe text-encre",
+  dark: "bg-pri text-surpri",
   glass: "bg-white/15 text-white",
-  white: "bg-m-surface text-m-strong shadow-[inset_0_0_0_1px_var(--color-m-line)]",
+  white: "bg-fond text-encre border border-ligne",
 }
 
 export function MPill({
@@ -108,7 +110,7 @@ export function MPill({
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] leading-none font-medium whitespace-nowrap",
+        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] leading-none font-medium whitespace-nowrap",
         PILL_TONES[tone],
         className
       )}
@@ -146,11 +148,11 @@ export const MIconButton = React.forwardRef<
       aria-label={label}
       title={label}
       className={cn(
-        "flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/40 [&_svg]:size-[18px]",
+        "flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors [&_svg]:size-[18px]",
         size === "md" ? "size-11" : "size-9 [&_svg]:size-4",
-        tone === "soft" && "bg-m-surface text-m-ink shadow-[var(--m-card-shadow)] hover:bg-m-surface-2",
-        tone === "white" && "bg-m-surface text-m-ink shadow-[inset_0_0_0_1px_var(--color-m-line)] hover:bg-m-surface-2",
-        tone === "glass" && "bg-white/25 text-white backdrop-blur-md hover:bg-white/35",
+        tone === "soft" && "bg-champ text-encre hover:bg-ligne",
+        tone === "white" && "bg-fond text-encre border border-ligne hover:bg-champ",
+        tone === "glass" && "bg-[#101016]/55 text-white hover:bg-[#101016]/70",
         className
       )}
       {...props}
@@ -160,11 +162,11 @@ export const MIconButton = React.forwardRef<
 
 /** Petit libellé de section. */
 export function MTag({ children, className }: { children: React.ReactNode; onDark?: boolean; className?: string }) {
-  return <span className={cn("text-[12px] font-medium text-m-soft", className)}>{children}</span>
+  return <span className={cn("ty-cap text-encre2", className)}>{children}</span>
 }
 
 export function MLabel({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <span className={cn("text-[12px] font-medium text-m-soft", className)}>{children}</span>
+  return <span className={cn("ty-cap text-encre2", className)}>{children}</span>
 }
 
 /* ------------------------------------------------------------------ */
@@ -187,7 +189,7 @@ export function MSegmented<T extends string>({
   return (
     <div
       role="tablist"
-      className={cn("flex items-center gap-0.5 rounded-full bg-m-surface p-[5px] shadow-[var(--m-card-shadow)]", className)}
+      className={cn("flex items-center gap-0.5 rounded-[10px] bg-groupe p-0.5", className)}
     >
       {items.map((item) => {
         const active = item.value === value
@@ -199,8 +201,8 @@ export function MSegmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(item.value)}
             className={cn(
-              "flex h-[38px] cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/40",
-              active ? "bg-m-surface-4 text-m-ink" : "text-m-soft hover:text-m-ink",
+              "flex h-8 cursor-pointer items-center justify-center gap-2 rounded-[8px] px-4 ty-sub whitespace-nowrap text-encre transition-colors",
+              active ? "bg-fond font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.08)]" : "hover:text-pri",
               itemClassName
             )}
           >
@@ -227,60 +229,28 @@ export function MHero({
   stats?: { value: React.ReactNode; label: string; dot: string }[]
   aside?: React.ReactNode
 }) {
-  const { titleInShell } = React.useContext(PageChromeContext)
   const cleanSubtitle = typeof subtitle === "string" ? subtitle.replace(/\.$/, "") : subtitle
-
-  // Dans l'app, le titre et la date sont déjà dans l'en-tête de la coque :
-  // on ne garde que le sous-titre et les compteurs, en pastilles.
-  if (titleInShell) {
-    if (!cleanSubtitle && !stats?.length && !aside) return null
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {cleanSubtitle && <p className="text-[14px] text-m-soft">{cleanSubtitle}</p>}
-        <div className="flex flex-wrap items-center gap-2">
-          {stats?.map((s) => (
-            <span
-              key={s.label}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-m-surface px-3.5 text-[13px] shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-            >
-              <span className="font-semibold tabular-nums">{s.value}</span>
-              <span className="text-m-soft">{s.label.toLowerCase()}</span>
-            </span>
-          ))}
-          {aside}
-        </div>
-      </div>
-    )
-  }
-
-  // Admin (modèle sombre) : « Bienvenue, Prénom » avec le prénom atténué, gros chiffres à droite.
   const raw = typeof title === "string" ? title.replace(/\.$/, "") : title
-  let titleNode: React.ReactNode = raw
-  if (typeof raw === "string" && raw.includes(", ")) {
-    const [lead, ...rest] = raw.split(", ")
-    titleNode = (
-      <>
-        {lead}, <span className="text-m-name">{rest.join(", ")}</span>
-      </>
-    )
-  }
+  // V3 : grand titre iOS, sous-titre, chiffres clés séparés par des filets
   return (
-    <section className="m-scroll-reveal flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-      <div className="min-w-0">
-        <h1 className="text-[30px] leading-[1.1] font-medium tracking-[-0.02em] sm:text-[34px]">{titleNode}</h1>
-        {cleanSubtitle && <p className="mt-2 text-[14px] text-m-soft">{cleanSubtitle}</p>}
+    <section className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="ty-lt">{raw}</h1>
+          {cleanSubtitle && <p className="mt-1 ty-sub text-encre2">{cleanSubtitle}</p>}
+        </div>
+        {aside}
       </div>
       {stats && stats.length > 0 && (
-        <dl className="flex flex-wrap gap-x-9 gap-y-4">
-          {stats.map((s) => (
-            <div key={s.label} className="flex flex-col items-start sm:items-end">
-              <dd className="text-[40px] leading-none font-medium tracking-[-0.03em] tabular-nums sm:text-[46px]">{s.value}</dd>
-              <dt className="mt-1.5 text-[13px] text-m-body">{s.label}</dt>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-ligne py-4 sm:flex sm:flex-wrap sm:gap-x-0">
+          {stats.map((s, i) => (
+            <div key={s.label} className={cn("flex flex-col", i > 0 && "sm:border-l sm:border-ligne sm:pl-6", "sm:pr-6")}>
+              <dt className="order-2 ty-foot text-encre2">{s.label}</dt>
+              <dd className="order-1 ty-t1 tabular-nums">{s.value}</dd>
             </div>
           ))}
         </dl>
       )}
-      {aside}
     </section>
   )
 }
@@ -290,11 +260,11 @@ export function MHero({
 /* ------------------------------------------------------------------ */
 
 const FIELD =
-  "w-full rounded-[12px] border border-m-line bg-m-surface px-3.5 text-sm text-m-ink shadow-[0_1px_2px_rgba(0,0,0,0.04)] placeholder:text-m-muted outline-none transition-[border-color,box-shadow] focus-visible:border-m-ink/40 focus-visible:ring-3 focus-visible:ring-m-ink/8 disabled:opacity-60"
+  "w-full rounded-[12px] border border-ligne bg-champ px-4 ty-body text-encre placeholder:text-encre3 outline-none transition-colors focus-visible:border-[1.5px] focus-visible:border-pri disabled:opacity-60"
 
 export const MInput = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   function MInput({ className, ...props }, ref) {
-    return <input ref={ref} className={cn(FIELD, "h-11", className)} {...props} />
+    return <input ref={ref} className={cn(FIELD, "h-[50px]", className)} {...props} />
   }
 )
 
@@ -317,9 +287,9 @@ export function MField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-[13px] font-semibold text-m-ink">
+      <label htmlFor={htmlFor} className="ty-foot text-encre2">
         {label}
-        {hint && <span className="ml-1 font-normal text-m-muted">{hint}</span>}
+        {hint && <span className="ml-1 text-encre3">{hint}</span>}
       </label>
       {children}
     </div>
@@ -343,11 +313,11 @@ export function MSwitch({
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       className={cn(
-        "flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full p-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-m-ink/40",
-        checked ? "justify-end bg-m-shiraz" : "justify-start bg-m-surface-4"
+        "flex h-[31px] w-[51px] shrink-0 cursor-pointer items-center rounded-full p-[2px] transition-colors",
+        checked ? "justify-end bg-pri" : "justify-start bg-ligne"
       )}
     >
-      <span className="size-5 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.2)]" />
+      <span className="size-[27px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)]" />
     </button>
   )
 }
@@ -379,29 +349,29 @@ export function MSelect<T extends string>({
         id={id}
         aria-label={ariaLabel}
         className={cn(
-          "flex h-11 cursor-pointer items-center justify-between gap-2 rounded-full border border-m-line bg-m-surface pr-3 pl-4 text-sm text-m-ink outline-none focus-visible:ring-2 focus-visible:ring-m-ink/30",
+          "flex h-[50px] cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-ligne bg-champ pr-3 pl-4 ty-body text-encre outline-none focus-visible:border-[1.5px] focus-visible:border-pri",
           className
         )}
       >
-        <SelectPrimitive.Value className="truncate data-placeholder:text-m-muted" placeholder={placeholder} />
-        <SelectPrimitive.Icon render={<ChevronDownIcon className="size-4 text-m-muted" />} />
+        <SelectPrimitive.Value className="truncate data-placeholder:text-encre3" placeholder={placeholder} />
+        <SelectPrimitive.Icon render={<ChevronDownIcon className="size-4 text-encre2" />} />
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
         <SelectPrimitive.Positioner sideOffset={6} alignItemWithTrigger={false} className="z-50 outline-none">
-          <SelectPrimitive.Popup className="max-h-[min(22rem,var(--available-height))] min-w-(--anchor-width) overflow-y-auto rounded-2xl border border-m-line bg-m-surface p-1.5 text-sm text-m-ink shadow-[var(--m-float-shadow)] outline-none transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0">
+          <SelectPrimitive.Popup className="max-h-[min(22rem,var(--available-height))] min-w-(--anchor-width) overflow-y-auto rounded-[14px] border border-ligne bg-fond p-1.5 ty-sub text-encre shadow-[var(--m-float-shadow)] outline-none transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0">
             <SelectPrimitive.List>
               {options.map((o) => (
                 <SelectPrimitive.Item
                   key={o.value}
                   value={o.value}
-                  className="flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 outline-none select-none data-highlighted:bg-m-surface-3 data-selected:font-medium"
+                  className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 outline-none select-none data-highlighted:bg-groupe data-selected:font-semibold data-selected:text-pri"
                 >
                   <SelectPrimitive.ItemText className="flex items-center gap-2">
                     {o.icon}
                     {o.label}
                   </SelectPrimitive.ItemText>
                   <SelectPrimitive.ItemIndicator>
-                    <MDot className="bg-m-ink" />
+                    <MDot className="bg-pri" />
                   </SelectPrimitive.ItemIndicator>
                 </SelectPrimitive.Item>
               ))}
@@ -439,23 +409,23 @@ export function MDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0" />
+        <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-[#101016]/45 transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0" />
         <DialogPrimitive.Popup
           className={cn(
-            "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-[24px] bg-m-surface p-6 text-m-ink shadow-[var(--m-float-shadow)] outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
+            "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-[20px] bg-fond p-6 text-encre shadow-[var(--m-float-shadow)] outline-none transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
             className
           )}
         >
           {media}
           <div className={cn(!media && "pr-10")}>
-            <DialogPrimitive.Title className="text-[20px] leading-tight font-semibold tracking-[-0.02em]">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="ty-t2">{title}</DialogPrimitive.Title>
             {description && (
-              <DialogPrimitive.Description className="mt-1.5 text-sm leading-[1.5] text-m-soft">{description}</DialogPrimitive.Description>
+              <DialogPrimitive.Description className="mt-1.5 ty-sub text-encre2">{description}</DialogPrimitive.Description>
             )}
           </div>
           <DialogPrimitive.Close
             aria-label="Fermer"
-            className="absolute top-5 right-5 flex size-9 cursor-pointer items-center justify-center rounded-full border border-m-line bg-m-surface text-m-ink transition-colors hover:bg-m-surface-2"
+            className="absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full bg-champ text-encre transition-colors hover:bg-ligne"
           >
             <XIcon className="size-4" />
           </DialogPrimitive.Close>
@@ -486,7 +456,7 @@ export function MPagination({
       <MButton variant="white" size="icon-sm" aria-label="Page précédente" disabled={page <= 1} onClick={() => onChange(page - 1)}>
         <ChevronLeft />
       </MButton>
-      <span className="min-w-14 text-center text-[13px] font-medium text-m-ink tabular-nums">
+      <span className="min-w-14 text-center ty-foot font-medium text-encre tabular-nums">
         {page} / {totalPages}
       </span>
       <MButton variant="white" size="icon-sm" aria-label="Page suivante" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
@@ -501,11 +471,11 @@ export function MPagination({
 /* ------------------------------------------------------------------ */
 
 export function MEmpty({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <p className={cn("py-14 text-center text-sm text-m-muted", className)}>{children}</p>
+  return <p className={cn("py-14 text-center ty-sub text-encre2", className)}>{children}</p>
 }
 
 export function MSkeleton({ className }: { className?: string }) {
-  return <span className={cn("block animate-pulse rounded-xl bg-m-surface-4", className)} />
+  return <span className={cn("block animate-pulse rounded-[12px] bg-groupe", className)} />
 }
 
 /* ------------------------------------------------------------------ */
@@ -516,7 +486,7 @@ export function MAvatar({ name, className }: { name?: string | null; className?:
   return (
     <span
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-full bg-m-avatar text-[11px] font-semibold text-[#1b1b1e]",
+        "flex size-8 shrink-0 items-center justify-center rounded-full bg-peche text-[11px] font-semibold text-[#15151c]",
         className
       )}
     >

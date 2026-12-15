@@ -6,13 +6,13 @@ import { toast } from "./toast-manager"
 function ToastIcon({ type }: { type?: string }) {
   if (type === "success")
     return (
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#dff3e2] text-[#111]">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#8dbec4] text-[#15151c]">
         <CircleCheck className="size-4" />
       </span>
     )
   if (type === "error")
     return (
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#fdecec] text-[#c24141]">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#f1b67d] text-[#15151c]">
         <CircleAlert className="size-4" />
       </span>
     )
@@ -30,15 +30,15 @@ function ToastList() {
       key={t.id}
       toast={t}
       className={cn(
-        "pointer-events-auto flex w-full items-center gap-3 rounded-[20px] bg-[#111111] py-3 pr-2 pl-3 text-white shadow-[0_12px_32px_rgba(0,0,0,.24)] outline-none",
+        "pointer-events-auto flex w-full items-center gap-3 rounded-[16px] bg-[#15151c] py-3 pr-2 pl-3 text-white shadow-[0_12px_32px_rgba(0,0,0,.24)] outline-none",
         "transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "data-starting-style:translate-y-4 data-starting-style:opacity-0 data-ending-style:translate-y-4 data-ending-style:opacity-0"
       )}
     >
       <ToastIcon type={t.type} />
       <div className="min-w-0 flex-1">
-        <ToastPrimitive.Title className="text-sm font-medium" />
-        <ToastPrimitive.Description className="text-[13px] leading-snug text-white/65" />
+        <ToastPrimitive.Title className="ty-sub font-semibold" />
+        <ToastPrimitive.Description className="ty-foot text-white/70" />
       </div>
       <ToastPrimitive.Close
         aria-label="Fermer la notification"

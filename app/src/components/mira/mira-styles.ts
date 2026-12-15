@@ -15,27 +15,28 @@ export const PageChromeContext = createContext<{ titleInShell: boolean }>({ titl
 export type ButtonVariant = "dark" | "ink" | "light" | "white" | "outline" | "lime" | "danger" | "ghost"
 export type ButtonSize = "md" | "sm" | "icon" | "icon-sm"
 
+// V3 : indigo pour l'action principale, contour fin ou fond doux pour le reste
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  dark: "bg-m-shiraz text-white hover:opacity-90",
-  ink: "bg-m-ink text-m-bg hover:opacity-90",
-  light: "bg-m-surface-3 text-m-ink hover:bg-m-surface-4",
-  white: "bg-m-surface text-m-ink shadow-[inset_0_0_0_1px_var(--color-m-line)] hover:bg-m-surface-2",
-  outline: "bg-transparent text-m-ink shadow-[inset_0_0_0_1px_var(--color-m-ring)] hover:bg-m-surface-2",
-  lime: "bg-m-lime text-m-ink hover:brightness-95",
-  danger: "bg-m-peach text-m-orange-text hover:brightness-95",
-  ghost: "bg-transparent text-m-soft hover:bg-m-surface-3 hover:text-m-ink",
+  dark: "bg-pri text-surpri hover:bg-pri75",
+  ink: "bg-pri text-surpri hover:bg-pri75",
+  light: "bg-pri12 text-pri hover:bg-pri25",
+  white: "bg-fond text-encre border-[1.5px] border-ligne hover:bg-champ",
+  outline: "bg-transparent text-encre border-[1.5px] border-ligne hover:bg-champ",
+  lime: "bg-pri12 text-pri hover:bg-pri25",
+  danger: "bg-err12 text-err hover:brightness-95",
+  ghost: "bg-transparent text-pri hover:bg-pri12",
 }
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  md: "h-11 px-5 text-sm gap-2",
-  sm: "h-9 px-4 text-[13px] gap-1.5",
+  md: "h-11 px-5 ty-sub font-semibold gap-2",
+  sm: "h-9 px-4 ty-foot font-semibold gap-1.5",
   icon: "size-11",
   "icon-sm": "size-9",
 }
 
 export function mButtonClasses(variant: ButtonVariant = "dark", size: ButtonSize = "md", className?: string) {
   return cn(
-    "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-semibold whitespace-nowrap transition-[background-color,opacity,filter,color] outline-none select-none focus-visible:ring-2 focus-visible:ring-m-ink/40 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+    "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-semibold whitespace-nowrap transition-[background-color,opacity,filter,color] outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
     BUTTON_VARIANTS[variant],
     BUTTON_SIZES[size],
     className
@@ -48,7 +49,7 @@ export function initials(name?: string | null) {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase()
 }
 
-const AVATAR_COLORS = ["#0b3d2e", "#b3261e", "#1f4fa8", "#7a3fb0", "#b8620a", "#22313f", "#0f6e6e"]
+const AVATAR_COLORS = ["#4b4ba4", "#2c6a70", "#9a5a1c", "#3a3a8c", "#15151c"]
 
 /** Couleur stable dérivée d'un nom (pastilles des sources). */
 export function colorFor(name?: string | null) {

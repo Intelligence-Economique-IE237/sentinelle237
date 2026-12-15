@@ -7,7 +7,7 @@ import { Popover } from "@base-ui/react/popover"
 import { cn } from "@/lib/utils"
 
 const POPUP =
-  "z-50 rounded-2xl border border-m-line bg-m-surface p-1.5 text-sm text-m-ink shadow-[var(--m-float-shadow)] outline-none origin-(--transform-origin) transition-[opacity,transform] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
+  "z-50 rounded-[14px] border border-ligne bg-fond p-1.5 ty-sub text-encre shadow-[var(--m-float-shadow)] outline-none origin-(--transform-origin) transition-[opacity,transform] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0"
 
 export function MMenu(props: Menu.Root.Props) {
   return <Menu.Root {...props} />
@@ -50,8 +50,8 @@ export function MMenuItem({
     <Menu.Item
       onClick={onClick}
       className={cn(
-        "flex h-9 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 outline-none select-none data-highlighted:bg-m-surface-3 [&_svg]:size-4 [&_svg]:shrink-0",
-        tone === "danger" ? "text-m-orange-text data-highlighted:bg-m-peach" : "[&_svg]:text-m-soft"
+        "flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] px-3 outline-none select-none data-highlighted:bg-groupe [&_svg]:size-[18px] [&_svg]:shrink-0",
+        tone === "danger" ? "text-err data-highlighted:bg-err12" : "[&_svg]:text-encre2"
       )}
     >
       {children}
@@ -60,7 +60,7 @@ export function MMenuItem({
 }
 
 export function MMenuSeparator() {
-  return <Menu.Separator className="mx-2 my-1 h-px bg-m-surface-4" />
+  return <Menu.Separator className="mx-2 my-1 h-px bg-ligne" />
 }
 
 export function MPopover(props: Popover.Root.Props) {

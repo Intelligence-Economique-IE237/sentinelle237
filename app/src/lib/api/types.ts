@@ -299,16 +299,27 @@ export interface RechercheAvanceeResponse {
   traductionIndisponible?: boolean
 }
 
+export type TypeNote = "revue_de_presse" | "note_synthese" | "note_veille" | "note_alerte" | "note_profil"
+
 export interface ModeleRevue {
   id_modele: string
   nom: string
-  chemin_fichier: string
+  /** Format du modèle : PDF ou Word */
+  type: "pdf" | "docx"
+  taille: number | null
+  type_note: TypeNote
+  createdAt: string
+  /** false : ancien modèle dont le fichier a été perdu (à recharger) */
+  disponible: boolean
 }
 
 export interface Revue {
   id_revue: string
   titre: string
-  chemin_fichier: string
+  format: "pdf" | "docx"
+  nb_articles: number | null
+  createdAt: string
+  modele?: { nom: string }
 }
 
 export interface GenererRevuePayload {
@@ -316,6 +327,8 @@ export interface GenererRevuePayload {
   titre: string
   dossier_id?: string
   flux_ids?: string[]
+  /** Période couverte, en jours (1 à 31) */
+  jours?: number
 }
 
 export interface UpdateMePayload {

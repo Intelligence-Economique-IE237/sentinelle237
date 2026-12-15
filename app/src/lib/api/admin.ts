@@ -118,3 +118,16 @@ export async function getAdminStats(): Promise<AdminStats> {
   const { data } = await apiClient.get<AdminStats>("/admin/stats")
   return data
 }
+
+export type EtatMedias = { debut: string; articles: number; logos: number; termine: boolean } | null
+
+/** Lance le rattrapage des images floues (articles récents) et des logos des sources. */
+export async function ameliorerMedias(): Promise<EtatMedias> {
+  const { data } = await apiClient.post<EtatMedias>("/admin/medias/ameliorer")
+  return data
+}
+
+export async function etatMedias(): Promise<EtatMedias> {
+  const { data } = await apiClient.get<EtatMedias>("/admin/medias/ameliorer")
+  return data
+}

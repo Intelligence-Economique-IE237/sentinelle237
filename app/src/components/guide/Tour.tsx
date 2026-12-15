@@ -1,91 +1,58 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { ArrowLeft, ArrowRight, MousePointerClick, X } from "lucide-react"
-import { MButton } from "@/components/mira/mira"
+import { useAuth } from "@/context/AuthContext"
 import { cn } from "@/lib/utils"
-import { TOUR_STEPS, type TourStep } from "./tourSteps"
+import { TOUR_BUREAU, TOUR_MOBILE, type TourStep } from "./tourSteps"
 
 type Box = { top: number; left: number; width: number; height: number }
 
-const PAD = 6
+const PAD = 4
 const GAP = 14
-const MARGIN = 12
+const MARGIN = 20
 const DESKTOP = "(min-width: 1024px)"
 
-/** Premier élément visible portant ce data-tour (la sidebar existe en double : desktop + tiroir mobile). */
+/** Premier élément visible portant ce data-tour. */
 function findTarget(id: string): HTMLElement | null {
-  const els = document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)
-  for (const el of els) {
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)) {
     const r = el.getBoundingClientRect()
     if (r.width > 0 && r.height > 0) return el
   }
   return null
 }
 
-function sameBox(a: Box | null, b: Box | null) {
-  if (!a || !b) return a === b
-  return (
-    Math.abs(a.top - b.top) < 0.5 &&
-    Math.abs(a.left - b.left) < 0.5 &&
-    Math.abs(a.width - b.width) < 0.5 &&
-    Math.abs(a.height - b.height) < 0.5
-  )
-}
-
-function useIsDesktop() {
-  const [desktop, setDesktop] = useState(() => window.matchMedia(DESKTOP).matches)
-  useEffect(() => {
-    const mq = window.matchMedia(DESKTOP)
-    const onChange = () => setDesktop(mq.matches)
-    mq.addEventListener("change", onChange)
-    return () => mq.removeEventListener("change", onChange)
-  }, [])
-  return desktop
-}
+const sameBox = (a: Box | null, b: Box | null) =>
+  !a || !b
+    ? a === b
+    : Math.abs(a.top - b.top) < 0.5 &&
+      Math.abs(a.left - b.left) < 0.5 &&
+      Math.abs(a.width - b.width) < 0.5 &&
+      Math.abs(a.height - b.height) < 0.5
 
 /**
- * Visite guidée : assombrit l'écran, découpe l'élément expliqué et affiche
- * une bulle à côté. Les étapes « action » laissent l'élément cliquable et
- * avancent quand l'utilisateur clique dessus.
+ * Visite guidée V3 (maquettes « Visite » et « VisiteBureau ») : voile sombre, découpe
+ * cerclée de blanc autour de l'élément expliqué, bulle blanche avec « Étape n sur N »,
+ * « Passer », points de progression, « Précédent » et « Suivant ».
  */
-export function Tour({
-  onEnd,
-  setDrawer,
-}: {
-  onEnd: (reason: "done" | "skip") => void
-  setDrawer: (open: boolean) => void
-}) {
+export function Tour({ onEnd }: { onEnd: (reason: "done" | "skip") => void; setDrawer?: (open: boolean) => void }) {
+  const [desktop] = useState(() => window.matchMedia(DESKTOP).matches)
+  const steps = desktop ? TOUR_BUREAU : TOUR_MOBILE
   const [index, setIndex] = useState(0)
-  const step: TourStep = TOUR_STEPS[index]
-  const isLast = index === TOUR_STEPS.length - 1
-  const desktop = useIsDesktop()
+  const step: TourStep = steps[index]
+  const isLast = index === steps.length - 1
   const titleId = useId()
+  const { user } = useAuth()
+  const prenom = user?.pseudo.split(/\s+/)[0] ?? ""
+  const titre = step.title.replace("{prenom}", prenom).replace(/, $/, "")
 
-  // Position de la cible, mesurée en continu (défilement, tiroir qui glisse, redimensionnement…)
-  const [measure, setMeasure] = useState<{ index: number; box: Box | null; missing: boolean }>({
-    index: -1,
-    box: null,
-    missing: false,
-  })
-  const [popHeight, setPopHeight] = useState(180)
+  const [measure, setMeasure] = useState<{ index: number; box: Box | null; missing: boolean }>({ index: -1, box: null, missing: false })
+  const [popHeight, setPopHeight] = useState(200)
   const popRef = useRef<HTMLDivElement>(null)
-
   const current = measure.index === index ? measure : { box: null, missing: false }
   const box = step.target ? current.box : null
   const searching = Boolean(step.target) && !box && !current.missing
 
-  const next = useCallback(() => {
-    if (isLast) onEnd("done")
-    else setIndex((i) => i + 1)
-  }, [isLast, onEnd])
+  const next = useCallback(() => (isLast ? onEnd("done") : setIndex((i) => i + 1)), [isLast, onEnd])
   const prev = useCallback(() => setIndex((i) => Math.max(0, i - 1)), [])
-
-  // Sur mobile, la sidebar vit dans un tiroir : on l'ouvre pour les étapes qui la concernent
-  useEffect(() => {
-    if (!desktop) setDrawer(Boolean(step.sidebar))
-  }, [desktop, step.sidebar, setDrawer])
-
-  useEffect(() => () => setDrawer(false), [setDrawer])
 
   useEffect(() => {
     let raf = 0
@@ -102,12 +69,11 @@ export function Tour({
           const r = el.getBoundingClientRect()
           if (!scrolled) {
             scrolled = true
-            if (r.top < 80 || r.bottom > window.innerHeight - 24) el.scrollIntoView({ block: "center", behavior: "smooth" })
+            if (r.top < 60 || r.bottom > window.innerHeight - 24) el.scrollIntoView({ block: "center" })
           }
-          const b = { top: r.top, left: r.left, width: r.width, height: r.height }
+          const b = { top: r.top, left: Math.max(4, r.left), width: Math.min(r.width, window.innerWidth - Math.max(4, r.left) - 8), height: r.height }
           setMeasure((m) => (m.index === index && sameBox(m.box, b) ? m : { index, box: b, missing: false }))
-        } else if (performance.now() - started > 4000) {
-          // Élément introuvable (écran trop petit, vue différente…) : on explique sans pointer
+        } else if (performance.now() - started > 3000) {
           setMeasure((m) => (m.index === index && m.missing ? m : { index, box: null, missing: true }))
         }
       }
@@ -117,111 +83,78 @@ export function Tour({
     return () => cancelAnimationFrame(raf)
   }, [index, step.target])
 
-  // Étape interactive : on avance quand l'utilisateur clique sur l'élément
-  useEffect(() => {
-    if (step.action !== "click" || !step.target) return
-    const selector = `[data-tour="${step.target}"]`
-    const onClick = (e: MouseEvent) => {
-      if ((e.target as Element | null)?.closest?.(selector)) window.setTimeout(next, 250)
-    }
-    document.addEventListener("click", onClick, true)
-    return () => document.removeEventListener("click", onClick, true)
-  }, [step.action, step.target, next])
-
-  // Clavier : Échap pour quitter, flèches pour naviguer
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onEnd("skip")
-      else if (e.key === "ArrowRight" && step.action !== "click") next()
+      else if (e.key === "ArrowRight") next()
       else if (e.key === "ArrowLeft") prev()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [next, prev, onEnd, step.action])
+  }, [next, prev, onEnd])
 
-  // Le bouton principal d'une étape interactive fait le clic à la place de l'utilisateur
-  function primary() {
-    if (step.action === "click" && step.target && box) {
-      findTarget(step.target)?.click()
-      return
-    }
-    next()
-  }
-
-  // Focus sur la bulle à chaque étape, pour les lecteurs d'écran et le clavier
   useEffect(() => {
     popRef.current?.focus({ preventScroll: true })
   }, [index])
 
+  // La visite commence en haut de l'accueil
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [])
+
   const vw = window.innerWidth
   const vh = window.innerHeight
-  const hole = box
-    ? {
-        top: box.top - PAD,
-        left: box.left - PAD,
-        width: box.width + PAD * 2,
-        height: box.height + PAD * 2,
-      }
-    : null
-  const radius = Math.min(step.radius ?? 18, hole ? hole.height / 2 : 0)
+  const hole = box ? { top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 } : null
+  const radius = Math.min(step.radius ?? 16, hole ? hole.height / 2 : 0)
 
-  // Placement de la bulle
-  const width = Math.min(360, vw - MARGIN * 2)
+  // Placement de la bulle et de sa flèche
+  const width = desktop ? 360 : vw - MARGIN * 2
   let popStyle: React.CSSProperties
+  let fleche: React.CSSProperties | null = null
   if (!hole) {
-    popStyle = { width, left: (vw - width) / 2, top: Math.max(MARGIN, (vh - popHeight) / 2) }
-  } else if (!desktop) {
-    // Mobile : bulle en bas de l'écran, ou en haut si la cible est en bas
-    const targetLow = hole.top + hole.height / 2 > vh * 0.55
-    popStyle = targetLow ? { left: MARGIN, right: MARGIN, top: MARGIN } : { left: MARGIN, right: MARGIN, bottom: MARGIN }
-  } else if (vw - (hole.left + hole.width) > width + GAP + MARGIN && hole.left < vw / 3) {
-    // Élément de la sidebar : bulle à droite
-    const top = hole.top + hole.height / 2 - popHeight / 2
-    popStyle = { width, left: hole.left + hole.width + GAP, top: clamp(top, MARGIN, vh - popHeight - MARGIN) }
+    popStyle = desktop
+      ? { width, left: (vw - width) / 2, top: Math.max(MARGIN, (vh - popHeight) / 2) }
+      : { left: MARGIN, right: MARGIN, top: Math.max(MARGIN, vh * 0.6 - popHeight / 2) }
+  } else if (desktop && hole.left + hole.width <= 300) {
+    // Barre latérale : bulle à droite
+    const top = Math.min(Math.max(MARGIN, hole.top + hole.height / 2 - 60), vh - popHeight - MARGIN)
+    popStyle = { width, left: hole.left + hole.width + GAP, top }
+    fleche = { left: -7, top: Math.max(16, Math.min(popHeight - 30, hole.top + hole.height / 2 - top - 7)) }
+  } else if (desktop && hole.left > vw * 0.66) {
+    // Colonne de droite : bulle à gauche
+    const top = Math.min(Math.max(MARGIN, hole.top + 20), vh - popHeight - MARGIN)
+    popStyle = { width, left: hole.left - GAP - width, top }
+    fleche = { right: -7, top: 40 }
   } else {
-    const below = vh - (hole.top + hole.height) > popHeight + GAP + MARGIN
-    const left = clamp(hole.left + hole.width / 2 - width / 2, MARGIN, vw - width - MARGIN)
-    popStyle = below
+    const dessous = vh - (hole.top + hole.height) > popHeight + GAP + MARGIN
+    const left = desktop ? Math.min(Math.max(MARGIN, hole.left + 24), vw - width - MARGIN) : MARGIN
+    const pos = Math.min(Math.max(20, hole.left + hole.width / 2 - left - 7), width - 34)
+    popStyle = dessous
       ? { width, left, top: hole.top + hole.height + GAP }
       : { width, left, top: Math.max(MARGIN, hole.top - GAP - popHeight) }
+    fleche = dessous ? { top: -7, left: pos } : { bottom: -7, left: pos }
   }
 
-  const progress = ((index + 1) / TOUR_STEPS.length) * 100
-  const interactive = step.action === "click" && Boolean(hole)
-
   return createPortal(
-    <div className="pointer-events-none fixed inset-0 z-[80]" data-tour-overlay="">
-      {/* Voile sombre avec découpe arrondie */}
-      <svg className="pointer-events-none absolute inset-0 size-full" aria-hidden="true">
-        <path
-          fillRule="evenodd"
-          fill="rgba(15,17,15,0.55)"
-          className="transition-[d] duration-300 ease-out"
-          d={`M0 0H${vw}V${vh}H0Z${hole ? roundedRectPath(hole, radius) : ""}`}
-        />
-      </svg>
-
-      {/* Zones qui bloquent les clics autour de la découpe */}
+    <div className="fixed inset-0 z-[80]" data-tour-overlay="">
       {hole ? (
-        <>
-          <div className="pointer-events-auto absolute inset-x-0 top-0" style={{ height: Math.max(0, hole.top) }} />
-          <div className="pointer-events-auto absolute inset-x-0 bottom-0" style={{ top: hole.top + hole.height }} />
-          <div className="pointer-events-auto absolute left-0" style={{ top: hole.top, height: hole.height, width: Math.max(0, hole.left) }} />
-          <div className="pointer-events-auto absolute right-0" style={{ top: hole.top, height: hole.height, left: hole.left + hole.width }} />
-          {!interactive && <div className="pointer-events-auto absolute" style={hole} />}
-          <div
-            className={cn(
-              "pointer-events-none absolute ring-3 ring-m-lime transition-all duration-300 ease-out",
-              interactive && "animate-pulse"
-            )}
-            style={{ ...hole, borderRadius: radius }}
-          />
-        </>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute transition-all duration-300 ease-out"
+          style={{
+            ...hole,
+            borderRadius: radius,
+            boxShadow: "0 0 0 3000px rgba(16,16,22,0.62)",
+            outline: "2px solid #ffffff",
+            outlineOffset: 2,
+          }}
+        />
       ) : (
-        <div className="pointer-events-auto absolute inset-0" />
+        <div aria-hidden className="absolute inset-0 bg-[#101016]/62" />
       )}
+      {/* Bloque les clics sur l'app pendant la visite */}
+      <div className="absolute inset-0" />
 
-      {/* Bulle */}
       <div
         ref={popRef}
         role="dialog"
@@ -229,71 +162,49 @@ export function Tour({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          "pointer-events-auto absolute rounded-[24px] bg-m-surface p-5 text-m-ink shadow-[0_24px_60px_rgba(15,17,15,.28)] outline-none transition-[top,left,bottom,opacity] duration-300 ease-out",
+          "absolute rounded-[20px] bg-white p-5 text-[#15151c] outline-none transition-[top,left,opacity] duration-300 ease-out lg:p-6",
           searching && "opacity-0"
         )}
         style={popStyle}
       >
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[12px] tracking-wide text-m-muted tabular-nums">
-            {String(index + 1).padStart(2, "0")} / {String(TOUR_STEPS.length).padStart(2, "0")}
-          </span>
+        {fleche && <span aria-hidden className="absolute size-3.5 rotate-45 rounded-[2px] bg-white" style={fleche} />}
+        <div className="flex items-center">
+          <p className="flex-1 ty-foot text-[#505055]">
+            Étape {index + 1} sur {steps.length}
+          </p>
           <button
             type="button"
             onClick={() => onEnd("skip")}
-            aria-label="Quitter la visite guidée"
-            className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-m-surface-3 text-m-soft transition-colors hover:text-m-ink"
+            className="-my-3 -mr-2 flex min-h-11 cursor-pointer items-center px-2 ty-sub font-medium text-[#4b4ba4]"
           >
-            <X className="size-4" />
+            Passer
           </button>
         </div>
-
-        <h2 id={titleId} className="mt-2 text-[19px] leading-tight font-medium tracking-[-0.03em]">
-          {step.title}
+        <h2 id={titleId} className="mt-1 ty-t3">
+          {titre}
         </h2>
-        <p className="mt-1.5 text-sm leading-[1.5] text-m-soft">{step.body}</p>
-
-        {interactive && step.actionLabel && (
-          <p className="mt-3 flex items-center gap-2 rounded-full bg-m-lime-soft px-3 py-2 text-[13px] font-medium">
-            <MousePointerClick className="size-4 shrink-0" />
-            À toi : {step.actionLabel}
-          </p>
-        )}
-
-        <div className="mt-4 h-1 overflow-hidden rounded-full bg-m-surface-3" aria-hidden="true">
-          <div className="h-full rounded-full bg-m-shiraz transition-[width] duration-300" style={{ width: `${progress}%` }} />
-        </div>
-
-        <div className="mt-4 flex items-center gap-2">
-          {index === 0 ? (
-            <MButton variant="ghost" size="sm" onClick={() => onEnd("skip")}>
-              Plus tard
-            </MButton>
-          ) : (
-            <MButton variant="ghost" size="sm" onClick={prev}>
-              <ArrowLeft className="size-3.5!" /> Précédent
-            </MButton>
+        <p className="mt-2 ty-sub text-[#505055]">{step.body}</p>
+        <div className="mt-5 flex items-center gap-2">
+          <div aria-hidden className="flex flex-1 gap-1">
+            {steps.map((s, i) => (
+              <span key={s.id} className={cn("h-1.5 rounded-full", i === index ? "w-[18px] bg-[#4b4ba4]" : "w-1.5 bg-[#d2d2e8]")} />
+            ))}
+          </div>
+          {index > 0 && (
+            <button type="button" onClick={prev} className="flex min-h-11 cursor-pointer items-center px-2 ty-hl font-medium text-[#505055]">
+              Précédent
+            </button>
           )}
-          <MButton size="sm" onClick={primary} className="ml-auto">
-            {index === 0 ? "Commencer la visite" : isLast ? "Terminer" : interactive ? "Le faire pour moi" : "Suivant"}
-            {!isLast && <ArrowRight className="size-3.5!" />}
-          </MButton>
+          <button type="button" onClick={next} className="flex h-11 cursor-pointer items-center rounded-full bg-[#4b4ba4] px-5 ty-hl text-white">
+            {index === 0 ? "Commencer" : isLast ? "Terminer" : "Suivant"}
+          </button>
         </div>
       </div>
 
       <p className="sr-only" aria-live="polite">
-        Étape {index + 1} sur {TOUR_STEPS.length} : {step.title}
+        Étape {index + 1} sur {steps.length} : {titre}
       </p>
     </div>,
     document.body
   )
-}
-
-function clamp(v: number, min: number, max: number) {
-  return Math.min(Math.max(v, min), Math.max(min, max))
-}
-
-function roundedRectPath(b: Box, r: number) {
-  const { top: y, left: x, width: w, height: h } = b
-  return `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`
 }

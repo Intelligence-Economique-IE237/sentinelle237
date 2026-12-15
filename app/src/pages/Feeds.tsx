@@ -21,7 +21,7 @@ function formatDate(iso: string | null) {
 function freshness(iso: string | null) {
   if (!iso) return "bg-m-ring"
   const age = Date.now() - new Date(iso).getTime()
-  return age < DAY ? "bg-m-green" : age < 7 * DAY ? "bg-m-sand" : "bg-m-orange"
+  return age < DAY ? "bg-sarc" : age < 7 * DAY ? "bg-peche" : "bg-err"
 }
 
 /** Gestion des flux suivis (/dashboard/feeds). */
@@ -62,7 +62,7 @@ export default function Feeds() {
       <MCard>
         <MCardHeader
           title="Sources surveillées"
-          subtitle="Pastille verte : collecte de moins de 24 h. Retire un flux si tu ne veux plus le suivre."
+          subtitle="Pastille sarcelle : collecte de moins de 24 h. Retire un flux si tu ne veux plus le suivre."
           action={
             <MButton size="sm" onClick={() => setAddOpen(true)}>
               <Plus className="size-3.5!" /> Ajouter un flux

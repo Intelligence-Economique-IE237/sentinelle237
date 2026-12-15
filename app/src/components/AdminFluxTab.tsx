@@ -41,9 +41,9 @@ function formatDate(iso: string | null) {
 function freshnessDot(iso: string | null) {
   if (!iso) return "bg-m-ring"
   const age = Date.now() - new Date(iso).getTime()
-  if (age < DAY) return "bg-m-green"
-  if (age < 7 * DAY) return "bg-m-sand"
-  return "bg-m-orange"
+  if (age < DAY) return "bg-sarc"
+  if (age < 7 * DAY) return "bg-peche"
+  return "bg-err"
 }
 
 export function AdminFluxTab() {
@@ -79,7 +79,7 @@ export function AdminFluxTab() {
       <MCard>
         <MCardHeader
           title="Sources"
-          subtitle="Pastille verte : collecte de moins de 24 h. Jaune : moins de 7 jours."
+          subtitle="Pastille sarcelle : collecte de moins de 24 h. Pêche : moins de 7 jours. Rouge : plus ancienne."
           action={
             <MButton size="sm" onClick={() => setImportOpen(true)}>
               <Upload className="size-3.5!" />
