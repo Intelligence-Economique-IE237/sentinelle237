@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import JSZip from "jszip";
 import { dessinerPapier, docxAvecCorps, papierPdf } from "./modeles/papierEnTete";
-import { LIBELLES_CATEGORIES, sansDoublons, type Categorie } from "./modeles/categories";
+import { LIBELLES_CATEGORIES, filtreCategories, sansDoublons, type Categorie } from "./modeles/categories";
 import fs from "fs/promises";
 import { db } from "../config/db";
 import { HttpException } from "../utils/HttpExceptions";
@@ -149,7 +149,7 @@ export class RevueDePresseService {
                 flux_id: { in: fluxIds },
                 flux: { OR: [{ subscribers: { some: { user_id: userId } } }, { is_suggestion: true }] },
                 OR: [{ date_publication: { gte: depuis } }, { date_publication: null, createdAt: { gte: depuis } }],
-                ...(params.categories?.length ? { categorie: { in: params.categories } } : {}),
+                ...(params.categories?.length ? { AND: [filtreCategories(params.categories)] } : {}),
             },
             orderBy: [{ date_publication: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
             take: 80,
@@ -179,8 +179,8 @@ export class RevueDePresseService {
         const titre = params.titre.trim().slice(0, 160);
         const contenu =
             format === "docx"
-                ? await this.genererDocx(octets, titre, articles, jours)
-                : await this.genererPdf(octets, titre, articles, jours);
+                ? await this.genererDocx(octets, titre, articles, jours, params.categories)
+                : await this.genererPdf(octets, titre, articles, jours, params.categories);
 
         return db.revueDePresse.create({
             data: {
@@ -197,11 +197,13 @@ export class RevueDePresseService {
     }
 
     /** Par catégorie, dans l'ordre du sommaire ; les articles sans catégorie à la fin. */
-    private grouper(articles: ArticleRevue[]) {
+    private grouper(articles: ArticleRevue[], demandees: Categorie[] = []) {
         const parCategorie = new Map<string, ArticleRevue[]>();
         const ordre = [...Object.keys(LIBELLES_CATEGORIES), "autres"];
         for (const c of ordre) parCategorie.set(c, []);
-        for (const a of articles) parCategorie.get(a.categorie && a.categorie in LIBELLES_CATEGORIES ? a.categorie : "autres")!.push(a);
+        // Article pas encore classé, retenu pour une seule catégorie demandée : il va dans celle-là
+        const parDefaut = demandees.length === 1 ? demandees[0] : "autres";
+        for (const a of articles) parCategorie.get(a.categorie && a.categorie in LIBELLES_CATEGORIES ? a.categorie : parDefaut)!.push(a);
         return new Map([...parCategorie].filter(([, l]) => l.length).map(([c, l]) => [LIBELLES_CATEGORIES[c] ?? "Autres", l]));
     }
 
@@ -209,7 +211,7 @@ export class RevueDePresseService {
      * PDF : seule la revue est écrite. Du modèle, on ne reprend que l'en-tête et le pied de page
      * (leur dessin seulement : ni liens, ni actions, ni formulaires), jamais son contenu d'exemple.
      */
-    private async genererPdf(modele: Buffer, titre: string, articles: ArticleRevue[], jours: number): Promise<Buffer> {
+    private async genererPdf(modele: Buffer, titre: string, articles: ArticleRevue[], jours: number, categories?: Categorie[]): Promise<Buffer> {
         const doc = await PDFDocument.create();
         const papier = await papierPdf(doc, modele);
         const W = papier.largeur;
@@ -243,7 +245,7 @@ export class RevueDePresseService {
         ecrire(`${dateLongue(new Date())} - ${articles.length} articles des ${jours} derniers jours`, font, 10, gris);
         y -= 14;
 
-        for (const [rubrique, liste] of this.grouper(articles)) {
+        for (const [rubrique, liste] of this.grouper(articles, categories)) {
             if (y - 60 < papier.bas) nouvellePage();
             y -= 6;
             ecrire(rubrique.toUpperCase(), gras, 10, indigo);
@@ -264,7 +266,7 @@ export class RevueDePresseService {
      * Word : seule la revue est écrite. Du modèle, on garde les en-têtes et pieds de page, les styles,
      * la mise en page et un éventuel logo en tête ; son contenu d'exemple est retiré.
      */
-    private async genererDocx(modele: Buffer, titre: string, articles: ArticleRevue[], jours: number): Promise<Buffer> {
+    private async genererDocx(modele: Buffer, titre: string, articles: ArticleRevue[], jours: number, categories?: Categorie[]): Promise<Buffer> {
         const zip = await JSZip.loadAsync(modele);
         const styles = (await zip.file("word/styles.xml")?.async("string")) ?? "";
 
@@ -286,7 +288,7 @@ export class RevueDePresseService {
         const now = new Date();
         let corps = para(run(titre, h1 ? {} : { gras: true, taille: 18 }), h1, 80);
         corps += para(run(`${dateLongue(now)} · ${articles.length} articles des ${jours} derniers jours`, { couleur: "505055", taille: 10 }), null, 240);
-        for (const [rubrique, liste] of this.grouper(articles)) {
+        for (const [rubrique, liste] of this.grouper(articles, categories)) {
             corps += para(run(rubrique, h2 ? {} : { gras: true, taille: 13, couleur: "4B4BA4" }), h2, 120);
             for (const a of liste) {
                 const resume = texteSimple(a.resume ?? a.description);

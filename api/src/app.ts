@@ -12,6 +12,7 @@ import { startAlerteJobs } from "./jobs/AlerteJob";
 import { startDashboardJobs } from "./jobs/DashboardJob";
 import { mlInferenceService } from "./services/MLInferenceService";
 import { cauriFile } from "./services/cauri/CauriService";
+import { demarrerRattrapageClassement } from "./services/ClassementRattrapage";
 
 // Une promesse rejetée oubliée dans une tâche de fond ne doit pas faire redémarrer l'API en boucle
 process.on("unhandledRejection", (raison) => {
@@ -67,6 +68,7 @@ if (require.main === module) {
       startAlerteJobs();
       startDashboardJobs();
       await cauriFile.demarrer();
+      demarrerRattrapageClassement();
     } catch (err) {
       console.error(err);
       process.exit(1);
