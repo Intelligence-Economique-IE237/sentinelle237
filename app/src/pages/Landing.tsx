@@ -201,7 +201,7 @@ function Navigation() {
           <Link to="/login" className="hidden px-3 text-[15px] font-medium text-encre sm:block">
             Se connecter
           </Link>
-          <BoutonFleche to="/signup" className="min-h-11 pl-4 text-[14px]">
+          <BoutonFleche to="/signup" className="hidden min-h-11 pl-4 text-[14px] sm:inline-flex">
             Essai gratuit
           </BoutonFleche>
           <button
@@ -217,7 +217,7 @@ function Navigation() {
       </div>
       {ouvert && (
         <nav className="border-t border-ligne bg-white px-5 py-3 lg:hidden">
-          {[...LIENS, { href: "/login", label: "Se connecter" }].map((l) => (
+          {[...LIENS, { href: "/login", label: "Se connecter" }, { href: "/signup", label: "Essai gratuit" }].map((l) => (
             <a key={l.href} href={l.href} onClick={() => setOuvert(false)} className="block py-3 text-[17px] text-encre">
               {l.label}
             </a>
@@ -232,12 +232,12 @@ function Hero() {
   return (
     <section className="mx-auto max-w-[1200px] px-5 pt-12 pb-20 md:px-8 lg:pt-20">
       <div className="mx-auto max-w-[820px] text-center">
-        <Pastille>Veille économique · Cameroun et CEMAC</Pastille>
+        <Pastille>Veille informationnelle · du Cameroun, de la CEMAC et du reste du monde</Pastille>
         <h1 className="mt-5 text-[42px] leading-[1.05] font-medium tracking-[-0.03em] text-encre md:text-[68px]">
-          L’information économique qui compte, chaque matin
+          L’information stratégique dispersée, rassemblée dans un seul fil
         </h1>
         <p className="mx-auto mt-5 max-w-[600px] text-[18px] leading-relaxed text-encre2">
-          Presse, journaux officiels, régulateurs : Sentinelle237 suit vos sources, et Cauri IA en tire des notes sourcées,
+          Presse, journaux officiels, régulateurs : Sentinelle 237 suit vos sources, et Cauri IA en tire des notes sourcées,
           livrées dans le format de votre organisation.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
@@ -246,7 +246,7 @@ function Hero() {
             J’ai déjà un compte
           </Link>
         </div>
-        <p className="mt-5 text-[14px] text-encre2">14 jours offerts, sans carte bancaire. Le fil reste gratuit ensuite.</p>
+        <p className="mt-5 text-[14px] text-encre2">14 jours offerts pour découvrir toutes les fonctionnalités de Sentinelle 237, sans carte bancaire. Le fil reste gratuit ensuite.</p>
       </div>
 
       <div className="relative mx-auto mt-14 max-w-[1080px] lg:pr-16">
@@ -505,10 +505,6 @@ function PourQui() {
       <div className="mx-auto max-w-[1200px] px-5 md:px-8">
         <TitreSection pastille="Pour qui" titre={<>Pour celles et ceux qui doivent savoir avant les autres</>} />
       </div>
-      {/* Photo pleine largeur, sans cadre */}
-      <Visuel src={IMAGES.pourQui} alt="Une équipe au travail dans un bureau" className="mt-12 block h-[300px] w-full object-cover md:h-[540px]">
-        <span />
-      </Visuel>
       <div className="mx-auto mt-12 grid max-w-[1200px] gap-4 px-5 md:grid-cols-3 md:px-8">
         {PUBLICS.map((p) => (
           <article key={p.titre} className="flex flex-col rounded-[20px] p-6 ring-1 ring-ligne">
@@ -614,12 +610,13 @@ function AppelFinal() {
   return (
     <section className="mx-auto max-w-[1200px] px-5 pt-20 pb-20 md:px-8">
       <CadreDebordant className="grid items-center bg-pri12 lg:grid-cols-2" debord={120}>
-        <div className="relative h-[340px] md:h-[380px]">
-          <Telephone className="absolute -top-20 left-1/2 h-[540px] w-[262px] -translate-x-1/2 -rotate-[6deg]">
+        {/* Téléphone : sous le texte sur mobile (coupé par le bas de la carte), à gauche et qui dépasse en haut sur ordinateur */}
+        <div className="relative order-2 h-[300px] md:h-[380px] lg:order-1">
+          <Telephone className="absolute top-4 left-1/2 h-[460px] w-[224px] -translate-x-1/2 -rotate-[6deg] md:h-[540px] md:w-[262px] lg:-top-20">
             <EcranTelephone src={IMAGES.accueil} alt="L’accueil de Sentinelle237 sur téléphone" />
           </Telephone>
         </div>
-        <div className="px-8 pb-12 md:px-12 lg:py-16">
+        <div className="order-1 px-6 pt-10 md:px-12 lg:order-2 lg:py-16">
           <h2 className="text-[32px] leading-[1.1] font-medium tracking-[-0.02em] text-encre md:text-[40px]">
             Prêt à ne plus rien rater ?
           </h2>
@@ -662,7 +659,7 @@ function PiedDePage() {
         <div>
           <Marque inverse />
           <p className="mt-4 max-w-[300px] text-[15px] leading-relaxed text-white/80">
-            La veille économique du Cameroun et de la CEMAC, avec des notes sourcées dans votre format.
+            La veille informationnelle du Cameroun, de la CEMAC et du reste du monde, avec des notes sourcées dans votre format.
           </p>
         </div>
         {colonnes.map((c) => (
@@ -711,7 +708,7 @@ export default function Landing() {
     const sombre = racine.classList.contains("v2-dark")
     racine.classList.remove("v2-dark")
     const titre = document.title
-    document.title = "Sentinelle237 · Veille économique du Cameroun et de la CEMAC"
+    document.title = "Sentinelle237 · Veille informationnelle du Cameroun, de la CEMAC et du reste du monde"
     return () => {
       if (sombre) racine.classList.add("v2-dark")
       document.title = titre

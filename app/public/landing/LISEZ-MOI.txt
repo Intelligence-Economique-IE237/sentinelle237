@@ -1,0 +1,20 @@
+Images de la landing (page publique de Sentinelle237)
+
+Pour remplacer une image, dépose un fichier du même nom ici.
+
+ecran-bureau.webp    Capture de l'app sur ordinateur (fenêtre du hero).
+ecran-accueil.webp   Capture de l'accueil sur téléphone (téléphones du hero et de l'appel final).
+a-propos.webp        Photo de la section « À propos », collée au bord droit. Pexels, Mikhail Nilov.
+pour-qui.webp        Bandeau pleine largeur de la section « Pour qui ». Pexels, Edmond Dantès.
+
+logos/               Logos officiels des orbites, PNG carrés à fond transparent (environ 200 × 200) :
+                     beac.png, cobac.png, cemac.png, minfi.png, presidence.png, dgi.png, art.png, armp.png, dgb.png
+                     Sans fichier, le sigle s'affiche à la place.
+
+Logos : prends le fichier sur le site officiel de l'institution et utilise-le tel quel (pas de recadrage
+serré, pas de recoloration, pas de déformation). Ils servent seulement à désigner une source publique suivie ;
+la mention sous l'orbite précise qu'il n'y a ni partenariat ni approbation. Si une institution le demande,
+retire son fichier : le sigle reprend sa place.
+
+Liste et positions des logos : app/src/components/ui/orbite-sources.tsx (constante ORBITES).
+Noms des photos : constante IMAGES en haut de app/src/pages/Landing.tsx.
