@@ -31,7 +31,7 @@ const TYPES: { id: TypeNote; label: string }[] = [
   { id: "note_veille", label: "Note de veille" },
   { id: "revue_de_presse", label: "Revue de presse" },
   { id: "note_alerte", label: "Note d’alerte" },
-  { id: "note_profil", label: "Note de profil" },
+  // Note de profil gelée : le code reste, elle n'est plus proposée
 ]
 const PERIODES = [
   { jours: 1, label: "Jour", titre: "du jour" },
@@ -541,7 +541,7 @@ function LigneNote({
   useEffect(() => {
     if (visee) ref.current?.scrollIntoView({ block: "center" })
   }, [visee])
-  const libelle = TYPES.find((t) => t.id === note.type_note)?.label ?? "Note"
+  const libelle = TYPES.find((t) => t.id === note.type_note)?.label ?? (note.type_note === "note_profil" ? "Note de profil" : "Note")
   const prete = note.statut === "terminee"
   const echec = note.statut === "erreur"
   const enCours = note.statut === "en_cours"

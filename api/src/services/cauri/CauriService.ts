@@ -440,6 +440,20 @@ class FileCauri {
         console.log(`[cauri] file démarrée (modèle ${CAURI_MODELE})`);
     }
 
+    private derniereErreur = "";
+    private signaler(e: unknown) {
+        const code = (e as { code?: string }).code;
+        const message =
+            code === "P2021"
+                ? "table notes_cauri absente : lance « npx prisma migrate deploy ». Nouvel essai dans 15 s."
+                : e instanceof Error
+                  ? e.message.split("\n").filter(Boolean).slice(-1)[0]
+                  : String(e);
+        // Le même message toutes les 15 s n'apporte rien : on ne le répète pas
+        if (message !== this.derniereErreur) console.error(`[cauri] file en pause : ${message}`);
+        this.derniereErreur = message;
+    }
+
     annuler(id: string) {
         if (this.enCours?.id === id) this.enCours.ctrl.abort();
     }
@@ -447,9 +461,12 @@ class FileCauri {
     reveiller() {
         if (this.occupe) return;
         this.occupe = true;
-        void this.boucle().finally(() => {
-            this.occupe = false;
-        });
+        // Une erreur de la file (base injoignable, table absente…) ne doit jamais arrêter l'API
+        void this.boucle()
+            .catch((e: unknown) => this.signaler(e))
+            .finally(() => {
+                this.occupe = false;
+            });
     }
 
     private async boucle() {

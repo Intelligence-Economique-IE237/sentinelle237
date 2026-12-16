@@ -13,6 +13,11 @@ import { startDashboardJobs } from "./jobs/DashboardJob";
 import { mlInferenceService } from "./services/MLInferenceService";
 import { cauriFile } from "./services/cauri/CauriService";
 
+// Une promesse rejetée oubliée dans une tâche de fond ne doit pas faire redémarrer l'API en boucle
+process.on("unhandledRejection", (raison) => {
+  console.error("[api] promesse rejetée non gérée :", raison instanceof Error ? raison.message : raison);
+});
+
 
 const app = express();
 // Nombre de proxys devant l'API (Coolify/Traefik = 1, + Cloudflare = 2), pour lire la vraie IP du visiteur
