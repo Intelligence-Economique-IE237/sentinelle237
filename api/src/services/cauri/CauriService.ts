@@ -11,7 +11,7 @@ import { rubriquesModele } from "./modeleStructure";
 import { noteDocx, notePdf, type SourceNote } from "./miseEnPage";
 import { etatOllama, generer, CAURI_MODELE } from "./ollama";
 
-import { LIBELLES_CATEGORIES, sansDoublons, type Categorie } from "../modeles/categories";
+import { LIBELLES_CATEGORIES, filtreCategories, sansDoublons, type Categorie } from "../modeles/categories";
 
 export type ParamsNote = {
     type_note: TypeCauri;
@@ -192,7 +192,7 @@ export class CauriService {
                 { flux: fluxFiltre },
                 { OR: ou },
                 ...zone,
-                ...(cats(p).length ? [{ categorie: { in: cats(p) } }] : []),
+                ...(cats(p).length ? [filtreCategories(cats(p))] : []),
                 ...(motsSujet.length
                     ? [
                           {
