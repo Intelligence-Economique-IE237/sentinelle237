@@ -468,6 +468,8 @@ export const USER_OFFRES = ["community", "entreprise"] as const
 export type UserOffre = (typeof USER_OFFRES)[number]
 
 export interface AdminUser {
+  /** Vignette de la photo de profil (96 px), null sans photo */
+  avatar?: string | null
   id_user: string
   pseudo: string
   mail: string

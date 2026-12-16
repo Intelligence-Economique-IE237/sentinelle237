@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type React from "react"
 import { useSearchParams } from "react-router-dom"
-import { Download, FileText, Sparkles, Trash2, Upload } from "lucide-react"
+import { AlertCircle, Download, FileText, RotateCcw, Sparkles, Trash2, Upload, X } from "lucide-react"
 import { MainLayout } from "@/components/app/MainLayout"
-import { Bouton, Message, Selecteur, Spinner } from "@/components/v3/ui"
+import { Bouton, Champ, Message, Selecteur, Spinner } from "@/components/v3/ui"
 import { messageErreur } from "@/components/v3/erreurs"
 import { toast } from "@/components/mira/toast-manager"
 import { useCachedFetch } from "@/hooks/useCachedFetch"
@@ -11,6 +11,19 @@ import { getDossiers } from "@/lib/api/dossiers"
 import { getMyFluxes } from "@/lib/api/feeds"
 import { genererRevue, getRevues, getTemplates, supprimerTemplate, telechargerRevue, uploadTemplate } from "@/lib/api/revues"
 import type { Dossier, Flux, ModeleRevue, Revue, TypeNote } from "@/lib/api/types"
+import { CATEGORIES_ARTICLE, type CategorieArticle } from "@/lib/api/reco"
+import {
+  demanderNote,
+  getEtatCauri,
+  getNotesCauri,
+  supprimerNote,
+  telechargerNote,
+  type DemandeNote,
+  type EtatCauri,
+  type NoteCauri,
+  type TypeCauri,
+} from "@/lib/api/cauri"
+import { REGIONS } from "@/lib/zones"
 import { cn } from "@/lib/utils"
 
 const TYPES: { id: TypeNote; label: string }[] = [
@@ -26,6 +39,23 @@ const PERIODES = [
   { jours: 30, label: "Mois", titre: "du mois" },
 ]
 const TOUTES = "Toutes mes sources"
+const SANS_MODELE = "Sans modèle (PDF simple)"
+const AUCUN = "aucun"
+const TOUS_THEMES = "Tous les thèmes"
+const TOUTE_ZONE = "Toute zone"
+const CAMEROUN = "Cameroun (tout le pays)"
+const ZONES = [TOUTE_ZONE, CAMEROUN, ...Object.keys(REGIONS.CM).map((r) => `Région · ${r}`)]
+const THEMES = [TOUS_THEMES, ...Object.values(CATEGORIES_ARTICLE)]
+const EN_COURS = new Set(["en_attente", "en_cours"])
+
+/** Ce que chaque note apporte, affiché sous le formulaire. */
+const AIDE: Record<TypeCauri, string> = {
+  note_synthese: "Objet, contexte, faits marquants, analyse, perspectives et recommandations.",
+  note_veille: "L’essentiel de la période, les faits marquants par thème, les signaux faibles et les points de vigilance.",
+  note_alerte: "Ce qui se passe, les faits établis, le niveau de risque, les impacts et les actions immédiates.",
+  note_profil: "Identité, activités, actualité récente, relations et points d’attention d’un acteur cité dans tes sources.",
+}
+const duree = (s: number) => (s < 90 ? `${s} s` : `${Math.round(s / 60)} min`)
 
 const taille = (o: number | null) =>
   o == null ? "" : o < 1024 * 1024 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1024 / 1024).toFixed(1)} Mo`
@@ -41,7 +71,13 @@ const quand = (d: string) => {
  */
 export default function Cauri() {
   const [params, setParams] = useSearchParams()
-  const [type, setType] = useState<TypeNote>("revue_de_presse")
+  const [type, setType] = useState<TypeNote>("note_synthese")
+  const [theme, setTheme] = useState(TOUS_THEMES)
+  const [zone, setZone] = useState(TOUTE_ZONE)
+  const [sujet, setSujet] = useState("")
+  const [notes, setNotes] = useState<NoteCauri[] | null>(null)
+  const [etat, setEtat] = useState<EtatCauri | null>(null)
+  const [demande, setDemande] = useState(false)
   const [jours, setJours] = useState(7)
   const [perimetre, setPerimetre] = useState(TOUTES)
   const [modeleId, setModeleId] = useState("")
@@ -60,7 +96,34 @@ export default function Cauri() {
   useEffect(() => {
     getTemplates().then(setModeles).catch(() => setModeles([]))
     getRevues().then(setRevues).catch(() => setRevues([]))
+    getNotesCauri().then(setNotes).catch(() => setNotes([]))
+    getEtatCauri().then(setEtat).catch(() => setEtat(null))
   }, [])
+
+  // Suivi des notes en préparation : on relit la liste toutes les 3 s tant qu'il en reste
+  const enPreparation = (notes ?? []).some((n) => EN_COURS.has(n.statut))
+  useEffect(() => {
+    if (!enPreparation) return
+    const t = window.setInterval(() => {
+      getNotesCauri()
+        .then((suivantes) => {
+          setNotes((avant) => {
+            for (const n of suivantes) {
+              const a = avant?.find((x) => x.id_note === n.id_note)
+              if (a && EN_COURS.has(a.statut) && n.statut === "terminee") {
+                toast.add({ title: "Ta note est prête", description: n.titre, type: "success" })
+              }
+            }
+            return suivantes
+          })
+        })
+        .catch(() => undefined)
+    }, 3000)
+    return () => window.clearInterval(t)
+  }, [enPreparation])
+
+  // Lien d'une notification : ?note=… met la note en avant
+  const noteVisee = params.get("note")
 
   // Lien « Ajouter un modèle » depuis le profil
   useEffect(() => {
@@ -70,14 +133,26 @@ export default function Cauri() {
     }
   }, [params, setParams])
 
-  const disponible = type === "revue_de_presse"
+  const estRevue = type === "revue_de_presse"
   const libelle = TYPES.find((t) => t.id === type)!.label
   const modelesDuType = useMemo(() => (modeles ?? []).filter((m) => m.type_note === type && m.disponible), [modeles, type])
-  const modeleChoisi = modelesDuType.find((m) => m.id_modele === modeleId) ?? modelesDuType[0]
+  // Par défaut le premier modèle du type ; « Sans modèle » ne vaut que s'il est choisi
+  const modeleChoisi = modeleId === AUCUN && !estRevue ? undefined : (modelesDuType.find((m) => m.id_modele === modeleId) ?? modelesDuType[0])
   const enquetes = dossiers ?? []
+  const recents = useMemo(
+    () =>
+      [
+        ...(notes ?? []).map((note) => ({ genre: "note" as const, date: note.createdAt, note })),
+        ...(revues ?? []).map((revue) => ({ genre: "revue" as const, date: revue.createdAt, revue })),
+      ]
+        .sort((x, y) => y.date.localeCompare(x.date))
+        .slice(0, 12),
+    [notes, revues]
+  )
 
   async function rediger(e: React.FormEvent) {
     e.preventDefault()
+    if (!estRevue) return void demanderACauri()
     if (!modeleChoisi) return
     const dossier = enquetes.find((d) => `Enquête · ${d.nom}` === perimetre)
     const fluxIds = (feeds ?? []).map((f) => f.id_flux)
@@ -103,6 +178,54 @@ export default function Cauri() {
       setErreur(messageErreur(err))
     } finally {
       setGeneration(false)
+    }
+  }
+
+  function demandeCourante(): DemandeNote {
+    const dossier = enquetes.find((d) => `Enquête · ${d.nom}` === perimetre)
+    const categorie = (Object.entries(CATEGORIES_ARTICLE).find(([, l]) => l === theme)?.[0] ?? null) as CategorieArticle | null
+    return {
+      type_note: type as TypeCauri,
+      jours,
+      categorie,
+      pays: zone === TOUTE_ZONE ? null : "Cameroun",
+      region: zone.startsWith("Région · ") ? zone.slice(9) : null,
+      dossier_id: dossier?.id_dossier ?? null,
+      sujet: sujet.trim() || null,
+      modele_id: modeleChoisi?.id_modele ?? null,
+    }
+  }
+
+  async function demanderACauri(d: DemandeNote = demandeCourante()) {
+    if (d.type_note === "note_profil" && !d.sujet) {
+      setErreur("Indique la personne, l’entreprise ou l’institution à profiler.")
+      return
+    }
+    setDemande(true)
+    setErreur(null)
+    try {
+      const note = await demanderNote(d)
+      setNotes((l) => [note, ...(l ?? [])])
+      toast.add({
+        title: "Note demandée",
+        description: "Cauri la rédige sur nos serveurs. Tu peux quitter cette page : tu seras prévenu quand elle sera prête.",
+        type: "success",
+      })
+    } catch (err) {
+      setErreur(messageErreur(err))
+    } finally {
+      setDemande(false)
+    }
+  }
+
+  async function retirer(n: NoteCauri) {
+    const question = EN_COURS.has(n.statut) ? `Annuler la note « ${n.titre} » ?` : `Supprimer la note « ${n.titre} » ?`
+    if (!window.confirm(question)) return
+    try {
+      await supprimerNote(n.id_note)
+      setNotes((l) => (l ?? []).filter((x) => x.id_note !== n.id_note))
+    } catch (err) {
+      toast.add({ title: "Suppression impossible", description: messageErreur(err), type: "error" })
     }
   }
 
@@ -169,104 +292,157 @@ export default function Cauri() {
             ))}
           </div>
 
-          {disponible ? (
+          <p className="mt-4 mb-2 ty-foot text-encre2">Période</p>
+          <div role="radiogroup" aria-label="Période" className="grid grid-cols-3 rounded-[10px] bg-groupe p-0.5">
+            {PERIODES.map((p) => (
+              <button
+                key={p.jours}
+                type="button"
+                role="radio"
+                aria-checked={jours === p.jours}
+                onClick={() => setJours(p.jours)}
+                className={cn(
+                  "h-8 cursor-pointer rounded-[8px] ty-sub",
+                  jours === p.jours && "bg-fond font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                )}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {!estRevue && (
             <>
-              <p className="mt-4 mb-2 ty-foot text-encre2">Période</p>
-              <div role="radiogroup" aria-label="Période" className="grid grid-cols-3 rounded-[10px] bg-groupe p-0.5">
-                {PERIODES.map((p) => (
-                  <button
-                    key={p.jours}
-                    type="button"
-                    role="radio"
-                    aria-checked={jours === p.jours}
-                    onClick={() => setJours(p.jours)}
-                    className={cn(
-                      "h-8 cursor-pointer rounded-[8px] ty-sub",
-                      jours === p.jours && "bg-fond font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
-                    )}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
+              <Champ
+                className="mt-4"
+                label={type === "note_profil" ? "Acteur à profiler" : "Sujet précis (facultatif)"}
+                placeholder={type === "note_profil" ? "Personne, entreprise ou institution" : "Par exemple : cacao, BEAC, port de Kribi"}
+                value={sujet}
+                maxLength={120}
+                onChange={(e) => setSujet(e.target.value)}
+              />
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Selecteur
-                  label="Sources"
-                  options={[TOUTES, ...enquetes.map((d) => `Enquête · ${d.nom}`)]}
-                  value={perimetre}
-                  onChange={setPerimetre}
-                />
-                {modelesDuType.length > 0 ? (
-                  <Selecteur
-                    label="Modèle de document"
-                    options={modelesDuType.map((m) => m.nom)}
-                    value={modeleChoisi?.nom ?? ""}
-                    onChange={(nom) => setModeleId(modelesDuType.find((m) => m.nom === nom)?.id_modele ?? "")}
-                  />
-                ) : (
-                  <div>
-                    <p className="ty-foot text-encre2">Modèle de document</p>
-                    <button
-                      type="button"
-                      onClick={() => fichierRef.current?.click()}
-                      className="mt-2 flex h-[50px] w-full cursor-pointer items-center gap-2 rounded-[12px] border border-dashed border-pri50 px-4 ty-sub font-medium text-pri"
-                    >
-                      <Upload className="size-4" aria-hidden /> Ajoute d’abord un modèle
-                    </button>
-                  </div>
+                <Selecteur label="Thème" options={THEMES} value={theme} onChange={setTheme} />
+                <Selecteur label="Zone" options={ZONES} value={zone} onChange={setZone} />
+              </div>
+            </>
+          )}
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <Selecteur
+              label="Sources"
+              options={[TOUTES, ...enquetes.map((d) => `Enquête · ${d.nom}`)]}
+              value={perimetre}
+              onChange={setPerimetre}
+            />
+            {modelesDuType.length > 0 ? (
+              <Selecteur
+                label="Modèle de document"
+                options={[...(estRevue ? [] : [SANS_MODELE]), ...modelesDuType.map((m) => m.nom)]}
+                value={modeleChoisi?.nom ?? SANS_MODELE}
+                onChange={(nom) => setModeleId(modelesDuType.find((m) => m.nom === nom)?.id_modele ?? AUCUN)}
+              />
+            ) : estRevue ? (
+              <div>
+                <p className="ty-foot text-encre2">Modèle de document</p>
+                <button
+                  type="button"
+                  onClick={() => fichierRef.current?.click()}
+                  className="mt-2 flex h-[50px] w-full cursor-pointer items-center gap-2 rounded-[12px] border border-dashed border-pri50 px-4 ty-sub font-medium text-pri"
+                >
+                  <Upload className="size-4" aria-hidden /> Ajoute d’abord un modèle
+                </button>
+              </div>
+            ) : (
+              <div>
+                <p className="ty-foot text-encre2">Modèle de document</p>
+                <button
+                  type="button"
+                  onClick={() => fichierRef.current?.click()}
+                  className="mt-2 flex h-[50px] w-full cursor-pointer items-center gap-2 rounded-[12px] border border-ligne px-4 text-left ty-sub text-encre2 hover:bg-groupe"
+                >
+                  <Upload className="size-4 shrink-0 text-pri" aria-hidden /> PDF simple, ou ajoute ton modèle
+                </button>
+              </div>
+            )}
+          </div>
+
+          {!estRevue && (
+            <div className="mt-4 flex gap-3 rounded-[16px] bg-peche25 p-4">
+              <Sparkles className="mt-0.5 size-5 shrink-0 text-encre" strokeWidth={1.8} aria-hidden />
+              <div className="ty-sub text-encre2">
+                <p className="text-encre">{AIDE[type as TypeCauri]}</p>
+                <p className="mt-1">
+                  Rédigée par Cauri IA sur nos serveurs, uniquement à partir des articles de tes sources, chaque fait suivi de sa
+                  source. {modeleChoisi ? `Mise en page dans « ${modeleChoisi.nom} », au même format.` : "Rendue en PDF."}{" "}
+                  {etat?.dureeMoyenneS ? `Compte environ ${duree(etat.dureeMoyenneS)}.` : "Compte quelques minutes."}
+                </p>
+                {etat && !etat.disponible && (
+                  <p className="mt-1 font-medium text-encre">
+                    Cauri est en cours d’installation : ta demande attendra dans la file et partira dès qu’il sera prêt.
+                  </p>
                 )}
               </div>
-              {erreur && (
-                <div className="mt-4">
-                  <Message>{erreur}</Message>
-                </div>
-              )}
-              <Bouton type="submit" className="mt-5" disabled={!modeleChoisi} chargement={generation}>
-                {generation ? "Rédaction…" : "Rédiger la revue de presse"}
-              </Bouton>
-            </>
-          ) : (
-            <div className="mt-5 rounded-[20px] bg-peche25 p-5">
-              <Sparkles className="size-6 text-encre" strokeWidth={1.8} aria-hidden />
-              <p className="mt-3 ty-hl">Bientôt avec Cauri IA</p>
-              <p className="mt-1 ty-sub text-encre2">
-                La {libelle.toLowerCase()} sera rédigée par Cauri IA, installé sur nos serveurs, à partir des articles de la
-                période, de la catégorie et de la zone choisies. Tu peux déjà ajouter tes modèles pour ce type de note.
-              </p>
             </div>
+          )}
+
+          {erreur && (
+            <div className="mt-4">
+              <Message>{erreur}</Message>
+            </div>
+          )}
+          {estRevue ? (
+            <Bouton type="submit" className="mt-5" disabled={!modeleChoisi} chargement={generation}>
+              {generation ? "Rédaction…" : "Rédiger la revue de presse"}
+            </Bouton>
+          ) : (
+            <Bouton type="submit" className="mt-5" chargement={demande}>
+              Demander à Cauri
+            </Bouton>
           )}
         </form>
 
-        {(revues ?? []).length > 0 && (
+        {recents.length > 0 && (
           <section className="mt-8" aria-labelledby="titre-recents">
             <h2 id="titre-recents" className="ty-t3">
               Récents
             </h2>
             <ul className="mt-1">
-              {(revues ?? []).slice(0, 8).map((r) => (
-                <li key={r.id_revue}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void telechargerRevue(r).catch((err) =>
-                        toast.add({ title: "Téléchargement impossible", description: messageErreur(err), type: "error" })
-                      )
-                    }
-                    className="flex min-h-[60px] w-full cursor-pointer items-center gap-3 border-b border-ligne text-left"
-                  >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-peche25">
-                      <FileText className="size-[18px]" strokeWidth={1.8} aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate ty-hl">{r.titre}</span>
-                      <span className="block ty-foot text-encre2">
-                        {r.format === "docx" ? "Word" : "PDF"} · {r.nb_articles ?? "?"} articles · {quand(r.createdAt)}
+              {recents.map((r) =>
+                r.genre === "note" ? (
+                  <LigneNote
+                    key={r.note.id_note}
+                    note={r.note}
+                    visee={r.note.id_note === noteVisee}
+                    onRetirer={() => void retirer(r.note)}
+                    onReessayer={() => void demanderACauri({ ...r.note.params, type_note: r.note.type_note, modele_id: r.note.modele_id })}
+                  />
+                ) : (
+                  <li key={r.revue.id_revue}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void telechargerRevue(r.revue).catch((err) =>
+                          toast.add({ title: "Téléchargement impossible", description: messageErreur(err), type: "error" })
+                        )
+                      }
+                      className="flex min-h-[60px] w-full cursor-pointer items-center gap-3 border-b border-ligne text-left"
+                    >
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-peche25">
+                        <FileText className="size-[18px]" strokeWidth={1.8} aria-hidden />
                       </span>
-                    </span>
-                    <Download className="size-[18px] shrink-0 text-encre3" aria-label="Télécharger" />
-                  </button>
-                </li>
-              ))}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate ty-hl">{r.revue.titre}</span>
+                        <span className="block ty-foot text-encre2">
+                          Revue de presse · {r.revue.format === "docx" ? "Word" : "PDF"} · {r.revue.nb_articles ?? "?"} articles ·{" "}
+                          {quand(r.revue.createdAt)}
+                        </span>
+                      </span>
+                      <Download className="size-[18px] shrink-0 text-encre3" aria-label="Télécharger" />
+                    </button>
+                  </li>
+                )
+              )}
             </ul>
           </section>
         )}
@@ -346,5 +522,105 @@ export default function Cauri() {
         </section>
       </div>
     </MainLayout>
+  )
+}
+
+/** Une note Cauri : en file, en rédaction (avec avancement), prête ou en échec. */
+function LigneNote({
+  note,
+  visee,
+  onRetirer,
+  onReessayer,
+}: {
+  note: NoteCauri
+  visee: boolean
+  onRetirer: () => void
+  onReessayer: () => void
+}) {
+  const ref = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (visee) ref.current?.scrollIntoView({ block: "center" })
+  }, [visee])
+  const libelle = TYPES.find((t) => t.id === note.type_note)?.label ?? "Note"
+  const prete = note.statut === "terminee"
+  const echec = note.statut === "erreur"
+  const enCours = note.statut === "en_cours"
+
+  const telecharger = () =>
+    void telechargerNote(note).catch((err) =>
+      toast.add({ title: "Téléchargement impossible", description: messageErreur(err), type: "error" })
+    )
+
+  const detail = prete
+    ? `${libelle} · ${note.format === "docx" ? "Word" : "PDF"} · ${note.nb_articles ?? "?"} articles · ${quand(note.fin_at ?? note.createdAt)}`
+    : echec
+      ? note.erreur ?? "La rédaction a échoué."
+      : enCours
+        ? `${note.etape ?? "Rédaction en cours"} · ${note.progression} %`
+        : note.position && note.position > 1
+          ? `En file · ${note.position - 1} note${note.position > 2 ? "s" : ""} avant la tienne`
+          : note.etape ?? "En file d’attente"
+
+  return (
+    <li ref={ref} className={cn("flex min-h-[60px] items-center gap-3 border-b border-ligne py-2", visee && "bg-pri12 -mx-2 px-2 rounded-[12px]")}>
+      <button
+        type="button"
+        disabled={!prete}
+        onClick={telecharger}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left disabled:cursor-default"
+      >
+        <span
+          className={cn(
+            "flex size-10 shrink-0 items-center justify-center rounded-[10px]",
+            echec ? "bg-err12 text-err" : prete ? "bg-pri12 text-pri" : "bg-groupe text-pri"
+          )}
+        >
+          {echec ? (
+            <AlertCircle className="size-[18px]" strokeWidth={1.8} aria-hidden />
+          ) : prete ? (
+            <Sparkles className="size-[18px]" strokeWidth={1.8} aria-hidden />
+          ) : (
+            <Spinner className="size-[18px]" />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate ty-hl">{note.titre}</span>
+          <span className={cn("block ty-foot", echec ? "text-err" : "text-encre2")} aria-live={enCours ? "polite" : undefined}>
+            {detail}
+          </span>
+          {enCours && (
+            <span
+              className="mt-1.5 block h-1 overflow-hidden rounded-full bg-groupe"
+              role="progressbar"
+              aria-valuenow={note.progression}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Avancement de ${note.titre}`}
+            >
+              <span className="block h-full rounded-full bg-pri transition-[width] duration-700" style={{ width: `${note.progression}%` }} />
+            </span>
+          )}
+        </span>
+        {prete && <Download className="size-[18px] shrink-0 text-encre3" aria-label="Télécharger" />}
+      </button>
+      {echec && (
+        <button
+          type="button"
+          onClick={onReessayer}
+          aria-label={`Relancer ${note.titre}`}
+          className="flex size-11 cursor-pointer items-center justify-center rounded-full text-encre2 hover:bg-groupe hover:text-pri"
+        >
+          <RotateCcw className="size-[18px]" />
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onRetirer}
+        aria-label={EN_COURS.has(note.statut) ? `Annuler ${note.titre}` : `Supprimer ${note.titre}`}
+        className="flex size-11 cursor-pointer items-center justify-center rounded-full text-encre2 hover:bg-groupe hover:text-err"
+      >
+        {EN_COURS.has(note.statut) ? <X className="size-[18px]" /> : <Trash2 className="size-[18px]" />}
+      </button>
+    </li>
   )
 }

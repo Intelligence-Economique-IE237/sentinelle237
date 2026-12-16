@@ -6,7 +6,6 @@ import { deleteUser, getUsers, updateUser } from "@/lib/api/admin"
 import { ApiError } from "@/lib/api/client"
 import { USER_OFFRES, type AdminUser, type AdminUserUpdatePayload, type UserRole } from "@/lib/api/types"
 import {
-  MAvatar,
   MButton,
   MCard,
   MCardHeader,
@@ -22,6 +21,7 @@ import {
   MSwitch,
 } from "@/components/mira/mira"
 import { cn } from "@/lib/utils"
+import { Avatar } from "@/components/v3/Avatar"
 
 const PAGE_SIZE = 20
 
@@ -205,7 +205,7 @@ export function AdminUsersTab() {
                 <tr key={user.id_user} className="group [&>td]:border-t [&>td]:border-m-surface-3 hover:[&>td]:bg-m-surface-2 [&>td:first-child]:rounded-l-2xl [&>td:last-child]:rounded-r-2xl">
                   <td className={TD}>
                     <div className="flex min-w-0 items-center gap-3">
-                      <MAvatar name={user.pseudo} className="size-9" />
+                      <Avatar user={user} taille={36} />
                       <div className="min-w-0">
                         <p className="flex items-center gap-1.5 font-medium">
                           <span className="max-w-[14ch] truncate sm:max-w-[24ch]">{user.pseudo}</span>

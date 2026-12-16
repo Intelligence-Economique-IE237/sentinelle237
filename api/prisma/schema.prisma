@@ -61,6 +61,7 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  notesCauri NoteCauri[]
   @@map("users")
 }
 
@@ -447,6 +448,7 @@ model ModelePdf {
   type_note      String          @default("revue_de_presse")
   createdAt      DateTime        @default(now())
   revues         RevueDePresse[]
+  notesCauri     NoteCauri[]
 
   @@map("modeles_pdf")
 }
@@ -478,4 +480,36 @@ model SignupCode {
   sent_at    DateTime @default(now())
 
   @@map("signup_codes")
+}
+
+/// Cauri IA : note rédigée par le modèle installé sur le serveur
+model NoteCauri {
+  id_note     String     @id @default(uuid())
+  user_id     String
+  user        User       @relation(fields: [user_id], references: [id_user], onDelete: Cascade)
+  modele_id   String?
+  modele      ModelePdf? @relation(fields: [modele_id], references: [id_modele], onDelete: SetNull)
+  /// note_synthese, note_veille, note_alerte, note_profil
+  type_note   String
+  titre       String
+  /// Période, catégorie, zone, sources, sujet
+  params      Json
+  /// en_attente, en_cours, terminee, erreur
+  statut      String     @default("en_attente")
+  etape       String?
+  progression Int        @default(0)
+  nb_articles Int?
+  /// Texte rédigé (rubriques), gardé pour l'aperçu
+  texte       Json?
+  contenu     Bytes?
+  format      String?
+  erreur      String?
+  duree_ms    Int?
+  createdAt   DateTime   @default(now())
+  debut_at    DateTime?
+  fin_at      DateTime?
+
+  @@index([user_id, createdAt])
+  @@index([statut, createdAt])
+  @@map("notes_cauri")
 }
