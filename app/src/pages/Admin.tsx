@@ -1,25 +1,27 @@
 import { useRef, useState } from "react"
-import { Link, Navigate } from "react-router-dom"
-import { ArrowLeft, Bell, Brain, LayoutDashboard, Rss, Sparkles, Tag, Users } from "lucide-react"
+import { Link, Navigate, useSearchParams } from "react-router-dom"
+import { ArrowLeft, Bell, Brain, LayoutDashboard, LifeBuoy, Rss, Sparkles, Tag, Users } from "lucide-react"
 import { AdminUsersTab } from "@/components/AdminUsersTab"
 import { AdminFluxTab } from "@/components/AdminFluxTab"
 import { AdminCategoriesTab } from "@/components/AdminCategoriesTab"
 import { AdminMLTab } from "@/components/AdminMLTab"
 import { AdminRecoTab } from "@/components/AdminRecoTab"
 import { AdminAnnoncesTab } from "@/components/AdminAnnoncesTab"
+import { AdminSupportTab } from "@/components/AdminSupportTab"
 import { AdminVueEnsemble } from "@/components/v3/AdminVueEnsemble"
 import { Avatar } from "@/components/v3/Avatar"
 import { useAuth } from "@/context/AuthContext"
 import { useScrollReveal } from "@/hooks/useScrollReveal"
 import { cn } from "@/lib/utils"
 
-export type AdminView = "overview" | "users" | "flux" | "notifications" | "categories" | "reco" | "ml"
+export type AdminView = "overview" | "users" | "flux" | "notifications" | "support" | "categories" | "reco" | "ml"
 
 const NAV: { view: AdminView; label: string; icon: typeof LayoutDashboard }[] = [
   { view: "overview", label: "Vue d’ensemble", icon: LayoutDashboard },
   { view: "users", label: "Utilisateurs", icon: Users },
   { view: "flux", label: "Flux", icon: Rss },
   { view: "notifications", label: "Notifications", icon: Bell },
+  { view: "support", label: "Support", icon: LifeBuoy },
   { view: "categories", label: "Catégories", icon: Tag },
   { view: "reco", label: "Recommandation", icon: Sparkles },
   { view: "ml", label: "Modèle ML", icon: Brain },
@@ -27,7 +29,12 @@ const NAV: { view: AdminView; label: string; icon: typeof LayoutDashboard }[] = 
 
 /** Administration V3 (maquette « Admin », modèle Bace) : barre latérale, contenu, jour et nuit. */
 export default function Admin() {
-  const [selected, setSelected] = useState<AdminView>("overview")
+  // Lien direct vers un onglet (ex. /admin?vue=support depuis une notification)
+  const [params] = useSearchParams()
+  const [selected, setSelected] = useState<AdminView>(() => {
+    const v = params.get("vue")
+    return NAV.some((n) => n.view === v) ? (v as AdminView) : "overview"
+  })
   const { user } = useAuth()
   const rootRef = useRef<HTMLDivElement>(null)
   useScrollReveal(rootRef)
@@ -114,6 +121,7 @@ export default function Admin() {
           {selected === "users" && <AdminUsersTab />}
           {selected === "flux" && <AdminFluxTab />}
           {selected === "notifications" && <AdminAnnoncesTab />}
+          {selected === "support" && <AdminSupportTab />}
           {selected === "categories" && <AdminCategoriesTab />}
           {selected === "reco" && <AdminRecoTab />}
           {selected === "ml" && <AdminMLTab />}

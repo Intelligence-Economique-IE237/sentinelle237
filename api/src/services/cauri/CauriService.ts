@@ -11,6 +11,7 @@ import { rubriquesModele } from "./modeleStructure";
 import { noteDocx, notePdf, type SourceNote } from "./miseEnPage";
 import { bandesPng } from "../modeles/papierEnTete";
 import { docxVersPdf, docxVierge } from "../modeles/formats";
+import { typographie } from "../modeles/polices";
 import { etatOllama, generer, CAURI_MODELE } from "./ollama";
 
 import { LIBELLES_CATEGORIES, filtreCategories, sansDoublons, type Categorie } from "../modeles/categories";
@@ -294,14 +295,16 @@ export class CauriService {
         const cites = this.cites(reponse);
         const utiles = cites.size ? sources.filter((s) => cites.has(s.n)) : sources;
         // Toujours Word et PDF. Modèle Word : PDF converti du Word ; modèle PDF : Word avec son en-tête en image
+        const u = await db.user.findUnique({ where: { id_user: note.user_id }, select: { police_titres: true, police_texte: true } });
+        const typo = typographie(u);
         let docx: Buffer;
         let pdf: Buffer;
         if (format === "docx" && octets) {
-            docx = await noteDocx(octets, entete, reponse, utiles);
-            pdf = (await docxVersPdf(docx)) ?? (await notePdf(null, entete, reponse, utiles));
+            docx = await noteDocx(octets, entete, reponse, utiles, typo);
+            pdf = (await docxVersPdf(docx)) ?? (await notePdf(null, entete, reponse, utiles, typo));
         } else {
-            pdf = await notePdf(octets, entete, reponse, utiles);
-            docx = await noteDocx(await docxVierge(octets ? await bandesPng(octets) : null), entete, reponse, utiles);
+            pdf = await notePdf(octets, entete, reponse, utiles, typo);
+            docx = await noteDocx(await docxVierge(octets ? await bandesPng(octets) : null), entete, reponse, utiles, typo);
         }
         const contenu = format === "docx" ? docx : pdf;
 

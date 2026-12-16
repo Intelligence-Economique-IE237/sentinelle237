@@ -2,9 +2,10 @@ import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowRight, Megaphone, X } from "lucide-react"
 import { fermerAnnonce, getAnnonces, type AnnonceVisible } from "@/lib/api/annonces"
+import { cn } from "@/lib/utils"
 
 /** Annonce de l'équipe Sentinelle237, en haut de l'accueil, jusqu'à ce que l'utilisateur la ferme. */
-export function BandeauAnnonce() {
+export function BandeauAnnonce({ className }: { className?: string }) {
   const [annonces, setAnnonces] = useState<AnnonceVisible[]>([])
   const navigate = useNavigate()
 
@@ -33,7 +34,7 @@ export function BandeauAnnonce() {
   }
 
   return (
-    <section aria-label="Annonce de l’équipe Sentinelle237" className="relative mb-4 flex gap-3 rounded-[18px] bg-pri p-4 pr-12 text-white lg:mb-6">
+    <section aria-label="Annonce de l’équipe Sentinelle237" className={cn("relative flex gap-3 rounded-[18px] bg-pri p-4 pr-12 text-white", className)}>
       <Megaphone className="mt-0.5 size-5 shrink-0" strokeWidth={1.8} aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="ty-hl">{a.titre}</p>

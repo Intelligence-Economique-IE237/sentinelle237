@@ -33,7 +33,6 @@ import { messageErreur } from "@/components/v3/erreurs"
 import { Avatar } from "@/components/v3/Avatar"
 import { toast } from "@/components/mira/toast-manager"
 import { useAuth } from "@/context/AuthContext"
-import { useGuide } from "@/components/guide/guide-context"
 import { logoutUser } from "@/lib/api/auth"
 import { deleteAvatar, updateMe, uploadAvatar } from "@/lib/api/users"
 import type { User } from "@/lib/api/types"
@@ -148,7 +147,6 @@ function Section({ titre, sous, children, droite }: { titre: string; sous?: stri
 
 function Accueil({ user }: { user: User }) {
   const navigate = useNavigate()
-  const { startTour } = useGuide()
   const vue = (type: string) => () => navigate("/", { state: { view: { type } } })
   const region = user.region || regionDeVille(codePays(user.pays), user.ville)
   const zone = [user.ville, region, user.pays].filter(Boolean).join(" · ")
@@ -215,7 +213,7 @@ function Accueil({ user }: { user: User }) {
       </Groupe>
 
       <Groupe titre="Informations">
-        <Ligne onClick={startTour} titre="Aide" sous="Revoir la visite guidée" icone={HelpCircle} fond="bg-groupe text-encre" />
+        <Ligne onClick={() => navigate("/aide")} titre="Aide et support" sous="Questions fréquentes, écrire à l’équipe, visite guidée" icone={HelpCircle} fond="bg-groupe text-encre" />
         <Ligne to="/profil/regles" titre="Règles générales" sous="Bon usage de la plateforme" icone={ListChecks} fond="bg-groupe text-encre" />
         {user.role === "admin" && <Ligne to="/admin" titre="Administration" icone={Shield} fond="bg-groupe text-encre" />}
       </Groupe>

@@ -133,7 +133,6 @@ export function AccueilV3({
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_340px]">
     <div className="flex min-w-0 flex-col">
-      <BandeauAnnonce />
       {/* En-tête (ordinateur) : recherche, alertes, sujets en hashtags */}
       <div className="hidden lg:block">
         <div className="flex items-center gap-3">
@@ -196,6 +195,9 @@ export function AccueilV3({
           <Bell className="size-5" strokeWidth={1.8} />
         </BoutonRond>
       </div>
+
+      {/* Annonce de l'équipe : sous l'en-tête, avant le fil */}
+      <BandeauAnnonce className="mt-4 lg:mt-6" />
 
       {/* Sources suivies (mobile) */}
       <div className="-mx-5 mt-4 overflow-x-auto px-5 [scrollbar-width:none] lg:hidden">

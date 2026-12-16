@@ -70,7 +70,11 @@ apiClient.interceptors.response.use(
         }
       }
 
-      const errors = (error.response.data as { errors?: string[] })?.errors ?? []
+      // Les erreurs arrivent en texte, parfois en objets { message } : on garde toujours du texte
+      const brutes = (error.response.data as { errors?: unknown[] })?.errors ?? []
+      const errors = brutes.map((e) =>
+        typeof e === "string" ? e : e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e)
+      )
       const message = errors[0] ?? "Une erreur est survenue"
 
       return Promise.reject(

@@ -2,7 +2,7 @@
  * Barre latérale de l'app sur ordinateur (maquette « Bureau », modèle Bace) :
  * marque, carte du compte, trois groupes de navigation, puis les sources suivies.
  */
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import {
   Bell,
@@ -28,7 +28,7 @@ import {
 } from "lucide-react"
 import { MMenu, MMenuContent, MMenuItem, MMenuSeparator, MMenuTrigger } from "@/components/mira/menu"
 import { toast } from "@/components/mira/toast-manager"
-import { useGuide } from "@/components/guide/guide-context"
+import { getNonLusSupport } from "@/lib/api/support"
 import { isSameView, type ActiveNav, type NavCounts } from "@/components/app/navigation"
 import { useAuth } from "@/context/AuthContext"
 import { useCachedFetch } from "@/hooks/useCachedFetch"
@@ -92,7 +92,18 @@ export function BarreLaterale({
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const { user } = useAuth()
-  const { startTour } = useGuide()
+  // Réponses du support pas encore lues : pastille sur « Aide et support »
+  const [nonLusSupport, setNonLusSupport] = useState(0)
+  useEffect(() => {
+    let annule = false
+    const lire = () => getNonLusSupport().then((n) => !annule && setNonLusSupport(n)).catch(() => undefined)
+    void lire()
+    const t = window.setInterval(lire, 120_000)
+    return () => {
+      annule = true
+      window.clearInterval(t)
+    }
+  }, [pathname])
   const install = useInstallAvailability()
   const [toutes, setToutes] = useState(false)
   const { data: feedsData } = useCachedFetch<Flux[]>("feeds", getMyFluxes, 2 * 60 * 1000)
@@ -131,7 +142,14 @@ export function BarreLaterale({
     { label: "Tableau de bord", icon: Gauge, actif: pathname.startsWith("/tableau-de-bord"), onClick: () => navigate("/tableau-de-bord") },
     { label: "Recherche multilingue", icon: Languages, tour: "header-search", actif: pathname.startsWith("/recherche"), onClick: () => navigate("/recherche") },
     { label: "Réglages", icon: Settings, tour: "nav-profil", actif: pathname.startsWith("/profil") || pathname.startsWith("/account"), onClick: () => navigate("/profil") },
-    { label: "Aide · visite guidée", icon: HelpCircle, actif: false, onClick: startTour },
+    {
+      label: "Aide et support",
+      icon: HelpCircle,
+      tour: "nav-aide",
+      count: nonLusSupport || undefined,
+      actif: pathname.startsWith("/aide"),
+      onClick: () => navigate("/aide"),
+    },
   ]
 
   const visibles = toutes ? feeds : feeds.slice(0, 8)

@@ -17,6 +17,10 @@ enum Offre {
 }
 
 model User {
+  supportFil SupportFil?
+  /// Typographie des revues et notes : titres et texte (clés de modeles/polices.ts)
+  police_titres String?
+  police_texte  String?
   annoncesLues AnnonceLue[]
   annoncesEnvoyees Annonce[] @relation("AnnonceAuteur")
   id_user                         String    @id @default(uuid())
@@ -573,4 +577,36 @@ model AnnonceLue {
 
   @@id([annonce_id, user_id])
   @@map("annonces_lues")
+}
+
+/// Support client : une conversation par abonné, entre lui et l'équipe
+model SupportFil {
+  id_fil           String           @id @default(uuid())
+  user_id          String           @unique
+  user             User             @relation(fields: [user_id], references: [id_user], onDelete: Cascade)
+  /// ouvert, resolu
+  statut           String           @default("ouvert")
+  non_lus_client   Int              @default(0)
+  non_lus_support  Int              @default(0)
+  derniere_activite DateTime        @default(now())
+  messages         SupportMessage[]
+  createdAt        DateTime         @default(now())
+
+  @@index([statut, derniere_activite])
+  @@map("support_fils")
+}
+
+model SupportMessage {
+  id_message String     @id @default(uuid())
+  fil_id     String
+  fil        SupportFil @relation(fields: [fil_id], references: [id_fil], onDelete: Cascade)
+  /// client ou support
+  auteur     String
+  /// Membre de l'équipe qui a répondu (pseudo affiché)
+  auteur_id  String?
+  texte      String
+  createdAt  DateTime   @default(now())
+
+  @@index([fil_id, createdAt])
+  @@map("support_messages")
 }

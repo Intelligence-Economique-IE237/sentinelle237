@@ -70,8 +70,13 @@ export class AnnonceService {
             const r = { push: 0, email: 0 };
             if (d.push) r.push = await push.sendToUser(admin.id_user, null, { title: `[Essai] ${d.titre}`, body: d.message.slice(0, 180), url: d.lien ?? "/", tag: "annonce-essai" });
             if (d.email) {
-                await mail.sendAnnonceEmail(admin.mail, admin.pseudo, `[Essai] ${d.titre}`, d.message, lienAbsolu(d.lien));
-                r.email = 1;
+                try {
+                    await mail.sendAnnonceEmail(admin.mail, admin.pseudo, `[Essai] ${d.titre}`, d.message, lienAbsolu(d.lien));
+                    r.email = 1;
+                } catch (e) {
+                    console.error("[annonces] e-mail d'essai :", e);
+                    throw new HttpException(502, `L’e-mail n’a pas pu partir : ${e instanceof Error ? e.message : String(e)}`);
+                }
             }
             return { test: true, ...r };
         }

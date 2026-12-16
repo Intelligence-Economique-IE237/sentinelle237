@@ -83,6 +83,8 @@ export default class UserService {
         if (data.region !== undefined) updateData.region = data.region || null;
         if (data.fonction !== undefined) updateData.fonction = data.fonction || null;
         if (data.organisation !== undefined) updateData.organisation = data.organisation || null;
+        if (data.police_titres) updateData.police_titres = data.police_titres;
+        if (data.police_texte) updateData.police_texte = data.police_texte;
 
         if (data.newPassword) {
             const isMatch = await bcrypt.compare(data.currentPassword as string, user.password);
