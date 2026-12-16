@@ -11,7 +11,9 @@ export interface NoteCauri {
   titre: string
   params: {
     jours: number
-    categorie: CategorieArticle | null
+    categories?: CategorieArticle[] | null
+    /** Anciennes demandes : une seule catégorie */
+    categorie?: CategorieArticle | null
     region: string | null
     pays: string | null
     dossier_id: string | null
@@ -36,7 +38,7 @@ export interface DemandeNote {
   titre?: string
   modele_id?: string | null
   jours: number
-  categorie?: CategorieArticle | null
+  categories?: CategorieArticle[] | null
   region?: string | null
   pays?: string | null
   dossier_id?: string | null

@@ -41,11 +41,9 @@ const PERIODES = [
 const TOUTES = "Toutes mes sources"
 const SANS_MODELE = "Sans modèle (PDF simple)"
 const AUCUN = "aucun"
-const TOUS_THEMES = "Tous les thèmes"
 const TOUTE_ZONE = "Toute zone"
 const CAMEROUN = "Cameroun (tout le pays)"
 const ZONES = [TOUTE_ZONE, CAMEROUN, ...Object.keys(REGIONS.CM).map((r) => `Région · ${r}`)]
-const THEMES = [TOUS_THEMES, ...Object.values(CATEGORIES_ARTICLE)]
 const EN_COURS = new Set(["en_attente", "en_cours"])
 
 /** Ce que chaque note apporte, affiché sous le formulaire. */
@@ -72,7 +70,8 @@ const quand = (d: string) => {
 export default function Cauri() {
   const [params, setParams] = useSearchParams()
   const [type, setType] = useState<TypeNote>("note_synthese")
-  const [theme, setTheme] = useState(TOUS_THEMES)
+  // Aucune catégorie cochée = toutes
+  const [categories, setCategories] = useState<CategorieArticle[]>([])
   const [zone, setZone] = useState(TOUTE_ZONE)
   const [sujet, setSujet] = useState("")
   const [notes, setNotes] = useState<NoteCauri[] | null>(null)
@@ -169,6 +168,7 @@ export default function Cauri() {
         modele_id: modeleChoisi.id_modele,
         titre,
         jours,
+        ...(categories.length ? { categories } : {}),
         ...(dossier ? { dossier_id: dossier.id_dossier } : { flux_ids: fluxIds }),
       })
       setRevues((l) => [revue, ...(l ?? [])])
@@ -183,11 +183,10 @@ export default function Cauri() {
 
   function demandeCourante(): DemandeNote {
     const dossier = enquetes.find((d) => `Enquête · ${d.nom}` === perimetre)
-    const categorie = (Object.entries(CATEGORIES_ARTICLE).find(([, l]) => l === theme)?.[0] ?? null) as CategorieArticle | null
     return {
       type_note: type as TypeCauri,
       jours,
-      categorie,
+      categories,
       pays: zone === TOUTE_ZONE ? null : "Cameroun",
       region: zone.startsWith("Région · ") ? zone.slice(9) : null,
       dossier_id: dossier?.id_dossier ?? null,
@@ -311,6 +310,36 @@ export default function Cauri() {
             ))}
           </div>
 
+          <fieldset className="mt-4">
+            <legend className="mb-2 ty-foot text-encre2">
+              Catégories <span className="text-encre3">· {categories.length ? `${categories.length} choisie${categories.length > 1 ? "s" : ""}` : "toutes"}</span>
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {(Object.entries(CATEGORIES_ARTICLE) as [CategorieArticle, string][]).map(([id, label]) => {
+                const actif = categories.includes(id)
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={actif}
+                    onClick={() => setCategories((l) => (actif ? l.filter((c) => c !== id) : [...l, id]))}
+                    className={cn(
+                      "h-9 cursor-pointer rounded-full border px-3.5 ty-sub transition-colors",
+                      actif ? "border-pri bg-pri12 font-semibold text-pri" : "border-ligne text-encre hover:bg-groupe"
+                    )}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+              {categories.length > 0 && (
+                <button type="button" onClick={() => setCategories([])} className="h-9 cursor-pointer px-2 ty-sub text-pri">
+                  Toutes
+                </button>
+              )}
+            </div>
+          </fieldset>
+
           {!estRevue && (
             <>
               <Champ
@@ -321,8 +350,7 @@ export default function Cauri() {
                 maxLength={120}
                 onChange={(e) => setSujet(e.target.value)}
               />
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Selecteur label="Thème" options={THEMES} value={theme} onChange={setTheme} />
+              <div className="mt-4">
                 <Selecteur label="Zone" options={ZONES} value={zone} onChange={setZone} />
               </div>
             </>

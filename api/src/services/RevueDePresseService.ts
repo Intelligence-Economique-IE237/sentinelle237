@@ -1,5 +1,7 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type PDFEmbeddedPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import JSZip from "jszip";
+import { dessinerPapier, docxAvecCorps, papierPdf } from "./modeles/papierEnTete";
+import { LIBELLES_CATEGORIES, sansDoublons, type Categorie } from "./modeles/categories";
 import fs from "fs/promises";
 import { db } from "../config/db";
 import { HttpException } from "../utils/HttpExceptions";
@@ -127,7 +129,7 @@ export class RevueDePresseService {
 
     async genererRevue(
         userId: string,
-        params: { modele_id: string; titre: string; dossier_id?: string; flux_ids?: string[]; jours?: number }
+        params: { modele_id: string; titre: string; dossier_id?: string; flux_ids?: string[]; jours?: number; categories?: Categorie[] }
     ) {
         const modele = await this.assertOwnsTemplate(userId, params.modele_id);
         const jours = Math.min(31, Math.max(1, params.jours ?? 7));
@@ -142,14 +144,15 @@ export class RevueDePresseService {
 
         // Seulement les sources accessibles : suivies, ou du catalogue
         const depuis = new Date(Date.now() - jours * 86_400_000);
-        const articles: ArticleRevue[] = await db.article.findMany({
+        const trouves: ArticleRevue[] = await db.article.findMany({
             where: {
                 flux_id: { in: fluxIds },
                 flux: { OR: [{ subscribers: { some: { user_id: userId } } }, { is_suggestion: true }] },
                 OR: [{ date_publication: { gte: depuis } }, { date_publication: null, createdAt: { gte: depuis } }],
+                ...(params.categories?.length ? { categorie: { in: params.categories } } : {}),
             },
             orderBy: [{ date_publication: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-            take: 40,
+            take: 80,
             select: {
                 titre: true,
                 resume: true,
@@ -161,10 +164,13 @@ export class RevueDePresseService {
                 flux: { select: { nom: true } },
             },
         });
+        const articles = sansDoublons(trouves).slice(0, 40);
         if (articles.length === 0) {
             throw new HttpException(
                 404,
-                `Aucun article publié par ces sources ces ${jours} derniers jours. Choisis d’autres sources ou une période plus longue.`
+                params.categories?.length
+                    ? `Aucun article de ces catégories ces ${jours} derniers jours. Choisis d’autres catégories ou une période plus longue.`
+                    : `Aucun article publié par ces sources ces ${jours} derniers jours. Choisis d’autres sources ou une période plus longue.`
             );
         }
 
@@ -190,65 +196,64 @@ export class RevueDePresseService {
         });
     }
 
+    /** Par catégorie, dans l'ordre du sommaire ; les articles sans catégorie à la fin. */
     private grouper(articles: ArticleRevue[]) {
-        const parSource = new Map<string, ArticleRevue[]>();
-        for (const a of articles) parSource.set(a.flux.nom, [...(parSource.get(a.flux.nom) ?? []), a]);
-        return parSource;
+        const parCategorie = new Map<string, ArticleRevue[]>();
+        const ordre = [...Object.keys(LIBELLES_CATEGORIES), "autres"];
+        for (const c of ordre) parCategorie.set(c, []);
+        for (const a of articles) parCategorie.get(a.categorie && a.categorie in LIBELLES_CATEGORIES ? a.categorie : "autres")!.push(a);
+        return new Map([...parCategorie].filter(([, l]) => l.length).map(([c, l]) => [LIBELLES_CATEGORIES[c] ?? "Autres", l]));
     }
 
     /**
-     * PDF : la première page du modèle sert de papier à en-tête pour chaque page de la revue
-     * (seul son dessin est repris : ni liens, ni actions, ni formulaires du modèle).
+     * PDF : seule la revue est écrite. Du modèle, on ne reprend que l'en-tête et le pied de page
+     * (leur dessin seulement : ni liens, ni actions, ni formulaires), jamais son contenu d'exemple.
      */
     private async genererPdf(modele: Buffer, titre: string, articles: ArticleRevue[], jours: number): Promise<Buffer> {
-        const source = await PDFDocument.load(modele);
         const doc = await PDFDocument.create();
-        const [fond] = await doc.embedPdf(source, [0]);
-        const { width: W, height: H } = fond;
+        const papier = await papierPdf(doc, modele);
+        const W = papier.largeur;
         const font = await doc.embedFont(StandardFonts.Helvetica);
         const gras = await doc.embedFont(StandardFonts.HelveticaBold);
         const encre = rgb(0.08, 0.08, 0.11);
         const gris = rgb(0.31, 0.31, 0.33);
         const indigo = rgb(0.29, 0.29, 0.64);
 
-        // Zone d'écriture : on laisse l'en-tête et le pied de page du modèle
         const marge = Math.round(W * 0.09);
-        const haut = H * 0.83;
-        const bas = H * 0.1;
         const largeur = W - 2 * marge;
 
         let page!: PDFPage;
         let y = 0;
-        const nouvellePage = (f: PDFEmbeddedPage) => {
-            page = doc.addPage([W, H]);
-            page.drawPage(f, { x: 0, y: 0, width: W, height: H });
-            y = haut;
+        const nouvellePage = () => {
+            page = doc.addPage([W, papier.hauteur]);
+            dessinerPapier(page, papier);
+            y = papier.haut;
         };
         const ecrire = (texte: string, f: PDFFont, taille: number, couleur = encre, interligne = 1.35) => {
             for (const l of couper(winAnsi(texte), f, taille, largeur)) {
-                if (y - taille < bas) nouvellePage(fond);
+                if (y - taille < papier.bas) nouvellePage();
                 page.drawText(l, { x: marge, y: y - taille, size: taille, font: f, color: couleur });
                 y -= taille * interligne;
             }
         };
 
-        nouvellePage(fond);
+        nouvellePage();
         ecrire(titre, gras, 20, encre, 1.25);
         y -= 4;
         ecrire(`${dateLongue(new Date())} - ${articles.length} articles des ${jours} derniers jours`, font, 10, gris);
         y -= 14;
 
-        for (const [source, liste] of this.grouper(articles)) {
-            if (y - 60 < bas) nouvellePage(fond);
+        for (const [rubrique, liste] of this.grouper(articles)) {
+            if (y - 60 < papier.bas) nouvellePage();
             y -= 6;
-            ecrire(source.toUpperCase(), gras, 9, indigo);
-            y -= 2;
+            ecrire(rubrique.toUpperCase(), gras, 10, indigo);
+            y -= 4;
             for (const a of liste) {
-                if (y - 50 < bas) nouvellePage(fond);
+                if (y - 50 < papier.bas) nouvellePage();
                 ecrire(a.titre, gras, 12, encre, 1.3);
                 const resume = texteSimple(a.resume ?? a.description);
                 if (resume) ecrire(resume.length > 420 ? `${resume.slice(0, 417)}...` : resume, font, 10, gris, 1.4);
-                ecrire(`${dateLongue(a.date_publication ?? a.createdAt)} - ${a.lien}`, font, 8, indigo);
+                ecrire(`${a.flux.nom} - ${dateLongue(a.date_publication ?? a.createdAt)} - ${a.lien}`, font, 8, indigo);
                 y -= 10;
             }
         }
@@ -256,13 +261,11 @@ export class RevueDePresseService {
     }
 
     /**
-     * Word : on garde le document du modèle (en-têtes, pieds de page, styles) et on y écrit la revue.
-     * Repères reconnus : {{titre}}, {{date}} et {{contenu}} (paragraphe remplacé par les articles).
-     * Sans repère {{contenu}}, les articles sont ajoutés à la fin du document.
+     * Word : seule la revue est écrite. Du modèle, on garde les en-têtes et pieds de page, les styles,
+     * la mise en page et un éventuel logo en tête ; son contenu d'exemple est retiré.
      */
     private async genererDocx(modele: Buffer, titre: string, articles: ArticleRevue[], jours: number): Promise<Buffer> {
         const zip = await JSZip.loadAsync(modele);
-        let docXml = await zip.file("word/document.xml")!.async("string");
         const styles = (await zip.file("word/styles.xml")?.async("string")) ?? "";
 
         // Identifiant d'un style d'après son nom (« heading 1 » s'appelle Titre1, Heading1… selon la langue)
@@ -281,32 +284,18 @@ export class RevueDePresseService {
             `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ""}<w:spacing w:after="${apres}"/></w:pPr>${contenu}</w:p>`;
 
         const now = new Date();
-        let corps = "";
-        if (!docXml.includes("{{titre}}")) {
-            corps += para(run(titre, h1 ? {} : { gras: true, taille: 18 }), h1, 80);
-            corps += para(run(`${dateLongue(now)} · ${articles.length} articles des ${jours} derniers jours`, { couleur: "505055", taille: 10 }), null, 240);
-        }
-        for (const [source, liste] of this.grouper(articles)) {
-            corps += para(run(source, h2 ? {} : { gras: true, taille: 13, couleur: "4B4BA4" }), h2, 120);
+        let corps = para(run(titre, h1 ? {} : { gras: true, taille: 18 }), h1, 80);
+        corps += para(run(`${dateLongue(now)} · ${articles.length} articles des ${jours} derniers jours`, { couleur: "505055", taille: 10 }), null, 240);
+        for (const [rubrique, liste] of this.grouper(articles)) {
+            corps += para(run(rubrique, h2 ? {} : { gras: true, taille: 13, couleur: "4B4BA4" }), h2, 120);
             for (const a of liste) {
                 const resume = texteSimple(a.resume ?? a.description);
                 corps += para(run(a.titre, { gras: true, taille: 12 }), null, 40);
                 if (resume) corps += para(run(resume.length > 600 ? `${resume.slice(0, 597)}…` : resume, { taille: 10 }), null, 40);
-                corps += para(run(`${dateLongue(a.date_publication ?? a.createdAt)} · ${a.lien}`, { taille: 8, couleur: "4B4BA4" }), null, 200);
+                corps += para(run(`${a.flux.nom} · ${dateLongue(a.date_publication ?? a.createdAt)} · ${a.lien}`, { taille: 8, couleur: "4B4BA4" }), null, 200);
             }
         }
-
-        docXml = docXml.split("{{titre}}").join(echapperXml(titre)).split("{{date}}").join(dateLongue(now));
-        const repere = docXml.match(/<w:p\b(?:(?!<\/w:p>)[\s\S])*?\{\{contenu\}\}(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/);
-        if (repere) docXml = docXml.replace(repere[0], () => corps);
-        else {
-            const finBody = docXml.lastIndexOf("</w:body>");
-            const sect = docXml.lastIndexOf("<w:sectPr");
-            const i = sect > -1 && sect < finBody ? sect : finBody;
-            docXml = docXml.slice(0, i) + corps + docXml.slice(i);
-        }
-        zip.file("word/document.xml", docXml);
-        return Buffer.from(await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
+        return docxAvecCorps(modele, corps, { titre, date: dateLongue(now) });
     }
 
     async getRevue(userId: string, id_revue: string) {

@@ -11,14 +11,15 @@ import { rubriquesModele } from "./modeleStructure";
 import { noteDocx, notePdf, type SourceNote } from "./miseEnPage";
 import { etatOllama, generer, CAURI_MODELE } from "./ollama";
 
-const CATEGORIES = ["politique", "economie", "societe", "securite", "sport", "sante", "technologie", "environnement", "culture", "international"] as const;
-type Categorie = (typeof CATEGORIES)[number];
+import { LIBELLES_CATEGORIES, sansDoublons, type Categorie } from "../modeles/categories";
 
 export type ParamsNote = {
     type_note: TypeCauri;
     titre?: string;
     modele_id?: string | null;
     jours: number;
+    /** Plusieurs catégories possibles ; vide = toutes. `categorie` : anciennes demandes. */
+    categories?: Categorie[] | null;
     categorie?: Categorie | null;
     region?: string | null;
     pays?: string | null;
@@ -75,7 +76,7 @@ export class CauriService {
                 titre,
                 params: {
                     jours: p.jours,
-                    categorie: p.categorie ?? null,
+                    categories: cats(p),
                     region: p.region ?? null,
                     pays: p.pays ?? null,
                     dossier_id: p.dossier_id ?? null,
@@ -94,7 +95,7 @@ export class CauriService {
     private titreParDefaut(p: ParamsNote) {
         const morceaux: string[] = [LIBELLES[p.type_note]];
         if (p.sujet?.trim()) morceaux.push(p.sujet.trim());
-        else if (p.categorie) morceaux.push(p.categorie === "economie" ? "économie" : p.categorie === "securite" ? "sécurité" : p.categorie === "societe" ? "société" : p.categorie === "sante" ? "santé" : p.categorie);
+        else if (cats(p).length) morceaux.push(cats(p).map((c) => LIBELLES_CATEGORIES[c].toLowerCase()).join(", "));
         if (p.region) morceaux.push(p.region);
         else if (p.pays) morceaux.push(p.pays);
         return morceaux.join(" – ");
@@ -165,7 +166,7 @@ export class CauriService {
 
     /* ------------------------------ Articles ----------------------------- */
 
-    async articles(userId: string, p: Pick<ParamsNote, "jours" | "categorie" | "region" | "pays" | "dossier_id" | "sujet">): Promise<ArticleNote[]> {
+    async articles(userId: string, p: Pick<ParamsNote, "jours" | "categorie" | "categories" | "region" | "pays" | "dossier_id" | "sujet">): Promise<ArticleNote[]> {
         const jours = Math.min(31, Math.max(1, p.jours));
         const depuis = new Date(Date.now() - jours * 86_400_000);
 
@@ -191,7 +192,7 @@ export class CauriService {
                 { flux: fluxFiltre },
                 { OR: ou },
                 ...zone,
-                ...(p.categorie ? [{ categorie: p.categorie }] : []),
+                ...(cats(p).length ? [{ categorie: { in: cats(p) } }] : []),
                 ...(motsSujet.length
                     ? [
                           {
@@ -221,26 +222,7 @@ export class CauriService {
             take: MAX_ARTICLES * 3,
             select,
         });
-        return this.dedoublonner(trouves).slice(0, MAX_ARTICLES);
-    }
-
-    /** Une même dépêche reprise par plusieurs médias : on n'en garde qu'une (titres presque identiques). */
-    private dedoublonner(articles: ArticleNote[]) {
-        const vus = new Set<string>();
-        return articles.filter((a) => {
-            const k = a.titre
-                .toLowerCase()
-                .normalize("NFD")
-                .replace(/[̀-ͯ]/g, "")
-                .replace(/[^a-z0-9 ]/g, "")
-                .split(" ")
-                .filter((m) => m.length > 3)
-                .slice(0, 8)
-                .join(" ");
-            if (vus.has(k)) return false;
-            vus.add(k);
-            return true;
-        });
+        return sansDoublons(trouves).slice(0, MAX_ARTICLES);
     }
 
     /* ------------------------------ Rédaction ---------------------------- */
@@ -313,7 +295,7 @@ export class CauriService {
     private prompt(type: TypeCauri, p: ParamsNote, rubriques: Rubrique[], articles: ArticleNote[]) {
         const cadre: string[] = [`Type de note : ${LIBELLES[type]}.`, `Période : les ${p.jours} derniers jours (au ${dateLongue(new Date())}).`];
         if (p.sujet) cadre.push(`${type === "note_profil" ? "Acteur à profiler" : "Sujet"} : ${p.sujet}.`);
-        if (p.categorie) cadre.push(`Thème : ${p.categorie}.`);
+        if (cats(p).length) cadre.push(`Catégories : ${cats(p).map((c) => LIBELLES_CATEGORIES[c]).join(", ")}.`);
         if (p.region) cadre.push(`Zone : région ${p.region}${p.pays ? ` (${p.pays})` : ""}.`);
         else if (p.pays) cadre.push(`Zone : ${p.pays}.`);
 
@@ -389,6 +371,9 @@ ${liste}`;
             .catch(() => 0);
     }
 }
+
+const cats = (p: Pick<ParamsNote, "categories" | "categorie">): Categorie[] =>
+    p.categories?.length ? p.categories : p.categorie ? [p.categorie] : [];
 
 const cle = (s: string) =>
     s

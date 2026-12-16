@@ -1,12 +1,12 @@
 /**
- * Cauri IA : met la note rédigée dans le modèle de l'utilisateur, au même format que lui.
- * - Word : le document du modèle est gardé (en-têtes, pieds, styles). Repères {{titre}}, {{date}},
- *   {{contenu}} ; sans {{contenu}}, la note est ajoutée avant la fin du document. Les rubriques
- *   déjà écrites dans le modèle sont remplies sur place quand le modèle en contient.
- * - PDF : la première page du modèle sert de papier à en-tête. Sans modèle, page A4 blanche.
+ * Cauri IA : met la note rédigée au format du modèle de l'utilisateur.
+ * Le fichier produit ne contient que la note : du modèle, on ne reprend que l'habillage
+ * (en-tête, pied de page, logo, styles), jamais son contenu d'exemple.
+ * Sans modèle : PDF sur page A4 blanche.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type PDFEmbeddedPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import JSZip from "jszip";
+import { dessinerPapier, docxAvecCorps, papierPdf } from "../modeles/papierEnTete";
 import { couper, dateLongue, echapperXml, winAnsi } from "../RevueDePresseService";
 import type { ReponseCauri } from "./structures";
 
@@ -18,15 +18,9 @@ type Entete = { titre: string; libelle: string; periode: string };
 
 export async function notePdf(modele: Buffer | null, entete: Entete, note: ReponseCauri, sources: SourceNote[]): Promise<Buffer> {
     const doc = await PDFDocument.create();
-    let fond: PDFEmbeddedPage | null = null;
-    let W = 595.28;
-    let H = 841.89;
-    if (modele) {
-        const [p] = await doc.embedPdf(await PDFDocument.load(modele), [0]);
-        fond = p;
-        W = p.width;
-        H = p.height;
-    }
+    const papier = await papierPdf(doc, modele);
+    const W = papier.largeur;
+    const H = papier.hauteur;
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const gras = await doc.embedFont(StandardFonts.HelveticaBold);
     const encre = rgb(0.08, 0.08, 0.11);
@@ -34,15 +28,15 @@ export async function notePdf(modele: Buffer | null, entete: Entete, note: Repon
     const indigo = rgb(0.29, 0.29, 0.64);
 
     const marge = Math.round(W * 0.09);
-    const haut = fond ? H * 0.83 : H - marge;
-    const bas = fond ? H * 0.1 : marge;
+    const haut = papier.haut;
+    const bas = papier.bas;
     const largeur = W - 2 * marge;
 
     let page!: PDFPage;
     let y = 0;
     const nouvellePage = () => {
         page = doc.addPage([W, H]);
-        if (fond) page.drawPage(fond, { x: 0, y: 0, width: W, height: H });
+        dessinerPapier(page, papier);
         y = haut;
     };
     const ecrire = (texte: string, f: PDFFont, taille: number, couleur = encre, interligne = 1.4, retrait = 0) => {
@@ -96,25 +90,8 @@ export async function notePdf(modele: Buffer | null, entete: Entete, note: Repon
 
 /* --------------------------------- Word -------------------------------- */
 
-const texteDuParagraphe = (p: string) =>
-    [...p.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)]
-        .map((t) => t[1])
-        .join("")
-        .replace(/&amp;/g, "&")
-        .replace(/\s+/g, " ")
-        .trim();
-const cle = (s: string) =>
-    s
-        .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
-        .replace(/^\s*(?:[ivxlc]+|\d+|[a-z])[.)\-–]\s+/i, "")
-        .replace(/[^a-z0-9]+/gi, " ")
-        .trim()
-        .toLowerCase();
-
 export async function noteDocx(modele: Buffer, entete: Entete, note: ReponseCauri, sources: SourceNote[]): Promise<Buffer> {
     const zip = await JSZip.loadAsync(modele);
-    let docXml = await zip.file("word/document.xml")!.async("string");
     const styles = (await zip.file("word/styles.xml")?.async("string")) ?? "";
     const styleId = (nom: string) => {
         for (const m of styles.matchAll(/<w:style\b[^>]*w:styleId="([^"]+)"[^>]*>([\s\S]*?)<\/w:style>/g)) {
@@ -135,39 +112,12 @@ export async function noteDocx(modele: Buffer, entete: Entete, note: ReponseCaur
         r.puces.map((p) => (puce ? para(run(p), puce, 60) : para(run(`• ${p}`), null, 60, 480))).join("");
 
     const now = new Date();
-    const restantes = [...note.rubriques];
-
-    // Rubriques déjà présentes dans le modèle : on écrit sous chaque titre, à la place du texte d'exemple
-    const paragraphes = [...docXml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)].map((m) => ({ xml: m[0], i: m.index! }));
-    const titresModele = paragraphes
-        .map((p) => ({ ...p, cle: cle(texteDuParagraphe(p.xml)) }))
-        .filter((p) => p.cle && restantes.some((r) => cle(r.titre) === p.cle));
-    if (titresModele.length >= 2) {
-        // Du dernier au premier, pour garder les positions valables
-        for (let k = titresModele.length - 1; k >= 0; k--) {
-            const t = titresModele[k];
-            const r = restantes.find((x) => cle(x.titre) === t.cle);
-            if (!r) continue;
-            const debut = t.i + t.xml.length;
-            // Fin : le prochain titre reconnu, sinon le repère {{contenu}} ou la fin du corps
-            const suivant = titresModele[k + 1]?.i ?? fin(docXml, debut);
-            const entre = docXml.slice(debut, suivant);
-            // Seul le texte d'exemple part (vide, [..], « … », « rédiger ici », lorem) ; le reste
-            // (signature, tableau, mention fixe) est gardé après la rubrique
-            const garde = entre.replace(/<w:p\b[\s\S]*?<\/w:p>/g, (p) => (exemple(texteDuParagraphe(p)) ? "" : p));
-            docXml = docXml.slice(0, debut) + corpsRubrique(r) + garde + docXml.slice(suivant);
-            restantes.splice(restantes.indexOf(r), 1);
-        }
-    }
-
     let corps = "";
-    if (!docXml.includes("{{titre}}")) {
-        corps += para(run(entete.libelle.toUpperCase(), { gras: true, taille: 9, couleur: "4B4BA4" }), null, 40);
-        corps += para(run(entete.titre, h1 ? {} : { gras: true, taille: 18 }), h1, 80);
-        corps += para(run(`${dateLongue(now)} · ${entete.periode}`, { couleur: "505055", taille: 10 }), null, 240);
-    }
-    if (note.resume && restantes.length === note.rubriques.length) corps += para(run(note.resume), null, 200);
-    for (const r of restantes) {
+    corps += para(run(entete.libelle.toUpperCase(), { gras: true, taille: 9, couleur: "4B4BA4" }), null, 40);
+    corps += para(run(entete.titre, h1 ? {} : { gras: true, taille: 18 }), h1, 80);
+    corps += para(run(`${dateLongue(now)} · ${entete.periode}`, { couleur: "505055", taille: 10 }), null, 240);
+    if (note.resume) corps += para(run(note.resume), null, 200);
+    for (const r of note.rubriques) {
         corps += para(run(r.titre, h2 ? {} : { gras: true, taille: 13, couleur: "4B4BA4" }), h2, 120);
         corps += corpsRubrique(r);
     }
@@ -179,26 +129,5 @@ export async function noteDocx(modele: Buffer, entete: Entete, note: ReponseCaur
     }
     corps += para(run("Note rédigée par Cauri IA à partir des articles cités. À relire avant diffusion.", { taille: 7, couleur: "737377" }), null, 0);
 
-    docXml = docXml.split("{{titre}}").join(echapperXml(entete.titre)).split("{{date}}").join(dateLongue(now));
-    const repere = docXml.match(/<w:p\b(?:(?!<\/w:p>)[\s\S])*?\{\{contenu\}\}(?:(?!<\/w:p>)[\s\S])*?<\/w:p>/);
-    if (repere) docXml = docXml.replace(repere[0], () => corps);
-    else {
-        const i = fin(docXml, 0);
-        docXml = docXml.slice(0, i) + corps + docXml.slice(i);
-    }
-    zip.file("word/document.xml", docXml);
-    return Buffer.from(await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
-}
-
-const exemple = (t: string) =>
-    !t || /^[\s.…_\-]*$/.test(t) || /^\[.*\]$/.test(t) || /\{\{(?!titre|date|contenu)[^}]*\}\}/.test(t) ||
-    /lorem ipsum|r[ée]diger ici|ins[ée]rer ici|texte ici|à compl[ée]ter|xxx/i.test(t);
-
-/** Position d'insertion en fin de corps : avant {{contenu}}, sinon avant le dernier sectPr. */
-function fin(docXml: string, depuis: number) {
-    const rep = docXml.indexOf("{{contenu}}", depuis);
-    if (rep > -1) return Math.max(docXml.lastIndexOf("<w:p>", rep), docXml.lastIndexOf("<w:p ", rep));
-    const finBody = docXml.lastIndexOf("</w:body>");
-    const sect = docXml.lastIndexOf("<w:sectPr");
-    return sect > -1 && sect < finBody ? sect : finBody;
+    return docxAvecCorps(modele, corps, { titre: entete.titre, date: dateLongue(now) });
 }
