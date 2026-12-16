@@ -13,7 +13,7 @@ const TEXTE_MIN = 200;
 
 /** Lignes d'en-tête administratif qui ne disent rien du contenu */
 const ENTETE =
-    /^(r[ée]publique du cameroun|republic of cameroon|paix[\s–-]+travail[\s–-]+patrie|peace[\s–-]+work[\s–-]+fatherland|minist[eè]re .{0,80}|ministry .{0,80}|secr[ée]tariat g[ée]n[ée]ral|cabinet|[-–_*.\s]+|page \d+.*|\d+)$/i;
+    /^(r[ée]publique du cameroun|republic of cameroon|paix[\s–-]+travail[\s–-]+patrie|peace[\s–-]+work[\s–-]+fatherland|minist[eè]re .{0,80}|ministry .{0,80}|secr[ée]tariat g[ée]n[ée]ral|cabinet|[-–_*.\s]+|page \d+.*|\d+|--\s*\d+\s+of\s+\d+\s*--)$/i;
 
 export type LectureDocument = { texte: string | null; resume: string | null; scanne: boolean; pages: number };
 
@@ -25,7 +25,8 @@ export async function lireDocument(url: string): Promise<LectureDocument> {
     const parser = new PDFParse({ data: octets });
     try {
         const r = await parser.getText();
-        const brut = (r.text ?? "").replace(/\u0000/g, "");
+        // pdf-parse sépare les pages par « -- 1 of 3 -- » : ce n'est pas du texte du document
+        const brut = (r.text ?? "").replace(/\u0000/g, "").replace(/^\s*--\s*\d+\s+of\s+\d+\s*--\s*$/gm, "");
         const lignes = brut
             .split(/\n+/)
             .map((l) => l.replace(/\s+/g, " ").trim())

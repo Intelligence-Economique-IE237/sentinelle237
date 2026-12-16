@@ -48,7 +48,8 @@ export default class CauriController {
     });
 
     telecharger = avecUtilisateur(async (userId, req, res) => {
-        const { titre, format, contenu } = await cauri.fichier(userId, req.params.id as string);
+        const voulu = req.query.format === "pdf" || req.query.format === "docx" ? req.query.format : undefined;
+        const { titre, format, contenu } = await cauri.fichier(userId, req.params.id as string, voulu);
         const ext = format === "docx" ? "docx" : "pdf";
         const nom = `${titre.replace(/[\\/:*?"<>|]+/g, " ").trim() || "note"}.${ext}`;
         res.setHeader("Content-Type", MIME[ext]);

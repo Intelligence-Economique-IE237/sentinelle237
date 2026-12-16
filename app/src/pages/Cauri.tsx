@@ -446,28 +446,20 @@ export default function Cauri() {
                     onReessayer={() => void demanderACauri({ ...r.note.params, type_note: r.note.type_note, modele_id: r.note.modele_id })}
                   />
                 ) : (
-                  <li key={r.revue.id_revue}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void telechargerRevue(r.revue).catch((err) =>
-                          toast.add({ title: "Téléchargement impossible", description: messageErreur(err), type: "error" })
-                        )
-                      }
-                      className="flex min-h-[60px] w-full cursor-pointer items-center gap-3 border-b border-ligne text-left"
-                    >
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-peche25">
-                        <FileText className="size-[18px]" strokeWidth={1.8} aria-hidden />
+                  <li key={r.revue.id_revue} className="flex min-h-[60px] items-center gap-3 border-b border-ligne py-2">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-peche25">
+                      <FileText className="size-[18px]" strokeWidth={1.8} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate ty-hl">{r.revue.titre}</span>
+                      <span className="block ty-foot text-encre2">
+                        Revue de presse · {r.revue.nb_articles ?? "?"} articles · {quand(r.revue.createdAt)}
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate ty-hl">{r.revue.titre}</span>
-                        <span className="block ty-foot text-encre2">
-                          Revue de presse · {r.revue.format === "docx" ? "Word" : "PDF"} · {r.revue.nb_articles ?? "?"} articles ·{" "}
-                          {quand(r.revue.createdAt)}
-                        </span>
-                      </span>
-                      <Download className="size-[18px] shrink-0 text-encre3" aria-label="Télécharger" />
-                    </button>
+                    </span>
+                    <BoutonsFormats
+                      titre={r.revue.titre}
+                      onTelecharger={(f) => telechargerRevue(r.revue, f)}
+                    />
                   </li>
                 )
               )}
@@ -575,12 +567,12 @@ function LigneNote({
   const enCours = note.statut === "en_cours"
 
   const telecharger = () =>
-    void telechargerNote(note).catch((err) =>
+    void telechargerNote(note, note.format === "docx" ? "docx" : "pdf").catch((err) =>
       toast.add({ title: "Téléchargement impossible", description: messageErreur(err), type: "error" })
     )
 
   const detail = prete
-    ? `${libelle} · ${note.format === "docx" ? "Word" : "PDF"} · ${note.nb_articles ?? "?"} articles · ${quand(note.fin_at ?? note.createdAt)}`
+    ? `${libelle} · ${note.nb_articles ?? "?"} articles · ${quand(note.fin_at ?? note.createdAt)}`
     : echec
       ? note.erreur ?? "La rédaction a échoué."
       : enCours
@@ -629,8 +621,8 @@ function LigneNote({
             </span>
           )}
         </span>
-        {prete && <Download className="size-[18px] shrink-0 text-encre3" aria-label="Télécharger" />}
       </button>
+      {prete && <BoutonsFormats titre={note.titre} onTelecharger={(f) => telechargerNote(note, f)} />}
       {echec && (
         <button
           type="button"
@@ -650,5 +642,37 @@ function LigneNote({
         {EN_COURS.has(note.statut) ? <X className="size-[18px]" /> : <Trash2 className="size-[18px]" />}
       </button>
     </li>
+  )
+}
+
+/** Deux boutons de téléchargement : Word et PDF. */
+function BoutonsFormats({ titre, onTelecharger }: { titre: string; onTelecharger: (f: "docx" | "pdf") => Promise<void> }) {
+  const [enCours, setEnCours] = useState<"docx" | "pdf" | null>(null)
+  const lancer = async (f: "docx" | "pdf") => {
+    setEnCours(f)
+    try {
+      await onTelecharger(f)
+    } catch (err) {
+      toast.add({ title: "Téléchargement impossible", description: messageErreur(err), type: "error" })
+    } finally {
+      setEnCours(null)
+    }
+  }
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      {(["docx", "pdf"] as const).map((f) => (
+        <button
+          key={f}
+          type="button"
+          onClick={() => void lancer(f)}
+          disabled={enCours !== null}
+          aria-label={`Télécharger ${titre} en ${f === "docx" ? "Word" : "PDF"}`}
+          className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-ligne px-3 ty-sub font-medium text-encre hover:bg-groupe disabled:opacity-60"
+        >
+          {enCours === f ? <Spinner className="size-4" /> : <Download className="size-4 text-pri" aria-hidden />}
+          {f === "docx" ? "Word" : "PDF"}
+        </button>
+      ))}
+    </span>
   )
 }

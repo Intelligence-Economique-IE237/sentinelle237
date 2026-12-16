@@ -473,6 +473,9 @@ model RevueDePresse {
   titre          String
   chemin_fichier String?
   contenu        Bytes?
+  /// Les deux formats, toujours produits (Word et PDF)
+  contenu_pdf    Bytes?
+  contenu_docx   Bytes?
   /// "pdf" ou "docx" (même format que le modèle)
   format         String    @default("pdf")
   nb_articles    Int?
@@ -512,6 +515,9 @@ model NoteCauri {
   /// Texte rédigé (rubriques), gardé pour l'aperçu
   texte       Json?
   contenu     Bytes?
+  /// Les deux formats, toujours produits (Word et PDF)
+  contenu_pdf Bytes?
+  contenu_docx Bytes?
   format      String?
   erreur      String?
   duree_ms    Int?

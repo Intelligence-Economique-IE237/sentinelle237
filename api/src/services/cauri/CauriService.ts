@@ -9,6 +9,8 @@ import PushService from "../PushService";
 import { CONSIGNE_SYSTEME, LIBELLES, RUBRIQUES, SCHEMA_REPONSE, type ReponseCauri, type Rubrique, type TypeCauri } from "./structures";
 import { rubriquesModele } from "./modeleStructure";
 import { noteDocx, notePdf, type SourceNote } from "./miseEnPage";
+import { bandesPng } from "../modeles/papierEnTete";
+import { docxVersPdf, docxVierge } from "../modeles/formats";
 import { etatOllama, generer, CAURI_MODELE } from "./ollama";
 
 import { LIBELLES_CATEGORIES, filtreCategories, sansDoublons, type Categorie } from "../modeles/categories";
@@ -126,10 +128,15 @@ export class CauriService {
         return { ...reste, position: n.statut === "en_attente" ? await this.position(id) : null };
     }
 
-    async fichier(userId: string, id: string) {
-        const n = await db.noteCauri.findUnique({ where: { id_note: id }, select: { user_id: true, titre: true, format: true, contenu: true } });
+    async fichier(userId: string, id: string, voulu?: "pdf" | "docx") {
+        const n = await db.noteCauri.findUnique({
+            where: { id_note: id },
+            select: { user_id: true, titre: true, format: true, contenu: true, contenu_pdf: true, contenu_docx: true },
+        });
         if (!n || n.user_id !== userId) throw new HttpException(404, "Note introuvable");
         if (!n.contenu) throw new HttpException(409, "Cette note n’est pas encore prête.");
+        const autre = voulu === "pdf" ? n.contenu_pdf : voulu === "docx" ? n.contenu_docx : null;
+        if (voulu && autre) return { titre: n.titre, format: voulu, contenu: Buffer.from(autre) };
         return { titre: n.titre, format: n.format ?? "pdf", contenu: Buffer.from(n.contenu) };
     }
 
@@ -286,10 +293,19 @@ export class CauriService {
         // On ne garde en sources que les articles réellement cités
         const cites = this.cites(reponse);
         const utiles = cites.size ? sources.filter((s) => cites.has(s.n)) : sources;
-        const contenu =
-            format === "docx" && octets ? await noteDocx(octets, entete, reponse, utiles) : await notePdf(octets, entete, reponse, utiles);
+        // Toujours Word et PDF. Modèle Word : PDF converti du Word ; modèle PDF : Word avec son en-tête en image
+        let docx: Buffer;
+        let pdf: Buffer;
+        if (format === "docx" && octets) {
+            docx = await noteDocx(octets, entete, reponse, utiles);
+            pdf = (await docxVersPdf(docx)) ?? (await notePdf(null, entete, reponse, utiles));
+        } else {
+            pdf = await notePdf(octets, entete, reponse, utiles);
+            docx = await noteDocx(await docxVierge(octets ? await bandesPng(octets) : null), entete, reponse, utiles);
+        }
+        const contenu = format === "docx" ? docx : pdf;
 
-        return { reponse, contenu, format, titre, nbArticles: articles.length, dureeRedaction: Date.now() - debut };
+        return { reponse, contenu, docx, pdf, format, titre, nbArticles: articles.length, dureeRedaction: Date.now() - debut };
     }
 
     private prompt(type: TypeCauri, p: ParamsNote, rubriques: Rubrique[], articles: ArticleNote[]) {
@@ -499,6 +515,8 @@ class FileCauri {
                     progression: 100,
                     texte: r.reponse as unknown as object,
                     contenu: new Uint8Array(r.contenu),
+                    contenu_pdf: new Uint8Array(r.pdf),
+                    contenu_docx: new Uint8Array(r.docx),
                     format: r.format,
                     nb_articles: r.nbArticles,
                     duree_ms: Date.now() - debut,

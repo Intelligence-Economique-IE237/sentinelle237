@@ -70,12 +70,15 @@ export async function supprimerNote(id: string): Promise<void> {
   await apiClient.delete(`/cauri/notes/${id}`)
 }
 
-export async function telechargerNote(note: Pick<NoteCauri, "id_note" | "titre" | "format">): Promise<void> {
-  const response = await apiClient.get(`/cauri/notes/${note.id_note}/telecharger`, { responseType: "blob" })
-  const url = window.URL.createObjectURL(response.data as Blob)
+/** Télécharge la note au format voulu (Word ou PDF). */
+export async function telechargerNote(note: Pick<NoteCauri, "id_note" | "titre" | "format">, format?: "pdf" | "docx"): Promise<void> {
+  const response = await apiClient.get(`/cauri/notes/${note.id_note}/telecharger`, { responseType: "blob", params: format ? { format } : undefined })
+  const blob = response.data as Blob
+  const ext = /wordprocessingml/.test(blob.type) ? "docx" : /pdf/.test(blob.type) ? "pdf" : note.format === "docx" ? "docx" : "pdf"
+  const url = window.URL.createObjectURL(blob)
   const link = document.createElement("a")
   link.href = url
-  link.download = `${note.titre.replace(/[\\/:*?"<>|]+/g, " ").trim() || "note"}.${note.format === "docx" ? "docx" : "pdf"}`
+  link.download = `${note.titre.replace(/[\\/:*?"<>|]+/g, " ").trim() || "note"}.${ext}`
   document.body.appendChild(link)
   link.click()
   link.remove()

@@ -34,12 +34,15 @@ export async function getRevues(): Promise<Revue[]> {
   return data.revues ?? []
 }
 
-export async function telechargerRevue(revue: Pick<Revue, "id_revue" | "titre" | "format">): Promise<void> {
-  const response = await apiClient.get(`/revues/${revue.id_revue}/telecharger`, { responseType: "blob" })
-  const url = window.URL.createObjectURL(response.data as Blob)
+/** Télécharge la revue au format voulu (Word ou PDF) ; une ancienne revue n'existe que dans son format d'origine. */
+export async function telechargerRevue(revue: Pick<Revue, "id_revue" | "titre" | "format">, format?: "pdf" | "docx"): Promise<void> {
+  const response = await apiClient.get(`/revues/${revue.id_revue}/telecharger`, { responseType: "blob", params: format ? { format } : undefined })
+  const blob = response.data as Blob
+  const ext = /wordprocessingml/.test(blob.type) ? "docx" : /pdf/.test(blob.type) ? "pdf" : revue.format === "docx" ? "docx" : "pdf"
+  const url = window.URL.createObjectURL(blob)
   const link = document.createElement("a")
   link.href = url
-  link.download = `${revue.titre.replace(/[\\/:*?"<>|]+/g, " ").trim() || "revue"}.${revue.format === "docx" ? "docx" : "pdf"}`
+  link.download = `${revue.titre.replace(/[\\/:*?"<>|]+/g, " ").trim() || "revue"}.${ext}`
   document.body.appendChild(link)
   link.click()
   link.remove()
