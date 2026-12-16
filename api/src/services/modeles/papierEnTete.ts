@@ -141,7 +141,28 @@ export async function papierPdf(doc: PDFDocument, modele: Buffer | null): Promis
     }
     // Bandes en image (216 dpi) : le contenu d'exemple du modèle ne passe pas dans le fichier
     const liste: PapierPdf["bandes"] = [];
+    const png = await bandesPng(modele, b);
+    if (png?.entete) liste.push({ image: await doc.embedPng(png.entete.png), x: 0, y: b.haut, largeur: W, hauteur: H - b.haut });
+    if (png?.pied) liste.push({ image: await doc.embedPng(png.pied.png), x: 0, y: 0, largeur: W, hauteur: b.bas });
+    return { largeur: W, hauteur: H, bandes: liste, haut: b.haut - 18, bas: b.bas + 18 };
+}
+
+export type BandesPng = {
+    largeur: number;
+    hauteur: number;
+    entete: { png: Buffer; hauteur: number } | null;
+    pied: { png: Buffer; hauteur: number } | null;
+};
+
+/**
+ * En-tête et pied de page d'un modèle PDF, en images PNG (216 dpi), avec leur hauteur en points.
+ * Servent au papier à en-tête du PDF produit et à l'en-tête du Word produit à partir d'un modèle PDF.
+ */
+export async function bandesPng(modele: Buffer, connues?: { page: number; haut: number; bas: number }): Promise<BandesPng | null> {
     try {
+        const source = await PDFDocument.load(modele);
+        const { width: W, height: H } = source.getPage(0).getSize();
+        const b = connues ?? (await bandes(modele, H));
         const { renderPageAsImage } = await import("unpdf");
         const echelle = 3;
         // pdf-parse (collecte) installe ses propres Path2D / DOMMatrix globaux, d'une autre copie du
@@ -165,17 +186,19 @@ export async function papierPdf(doc: PDFDocument, modele: Buffer | null): Promis
             const top = Math.max(0, Math.round((H - haut) * (hp / H)));
             const height = Math.min(hp - top, Math.round((haut - bas) * (hp / H)));
             if (height < 4) return null;
-            return doc.embedPng(await sharp(png).extract({ left: 0, top, width: lp, height }).png().toBuffer());
+            return { png: await sharp(png).extract({ left: 0, top, width: lp, height }).png().toBuffer(), hauteur: haut - bas };
         };
-        const entete = b.haut < H - 4 ? await decoupe(H, b.haut) : null;
-        const pied = b.bas > 4 ? await decoupe(b.bas, 0) : null;
-        if (entete) liste.push({ image: entete, x: 0, y: b.haut, largeur: W, hauteur: H - b.haut });
-        if (pied) liste.push({ image: pied, x: 0, y: 0, largeur: W, hauteur: b.bas });
+        return {
+            largeur: W,
+            hauteur: H,
+            entete: b.haut < H - 4 ? await decoupe(H, b.haut) : null,
+            pied: b.bas > 4 ? await decoupe(b.bas, 0) : null,
+        };
     } catch (e) {
         // Rendu impossible : page blanche plutôt que le contenu d'exemple du modèle
         console.error("[modeles] en-tête PDF non rendu :", e instanceof Error ? e.message : e);
+        return null;
     }
-    return { largeur: W, hauteur: H, bandes: liste, haut: b.haut - 18, bas: b.bas + 18 };
 }
 
 export function dessinerPapier(page: PDFPage, papier: PapierPdf) {
@@ -199,24 +222,31 @@ export async function docxAvecCorps(modele: Buffer, corps: string, reperes: { ti
     const debutBody = docXml.indexOf(">", docXml.indexOf("<w:body")) + 1;
     const finBody = docXml.lastIndexOf("</w:body>");
     const interieur = docXml.slice(debutBody, finBody);
+    const enfants = enfantsDuCorps(interieur);
 
-    // Mise en page finale du document
-    const sect = interieur.match(/<w:sectPr\b[\s\S]*?<\/w:sectPr>\s*$/)?.[0] ?? "";
+    // Mise en page finale : le dernier enfant direct du corps (les sauts de section du modèle partent avec son contenu)
+    const dernier = enfants[enfants.length - 1];
+    const sect = dernier && dernier.startsWith("<w:sectPr") ? dernier : "";
 
     // Logo en tête du corps : éléments avec image, tant qu'aucun texte n'a été rencontré
     let logo = "";
-    const elements = interieur.match(/<w:tbl>[\s\S]*?<\/w:tbl>|<w:p\b[\s\S]*?<\/w:p>/g) ?? [];
-    for (const el of elements) {
+    for (const el of enfants) {
+        if (el.startsWith("<w:sectPr")) break;
         const texte = [...el.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((t) => t[1]).join("").trim();
-        if (/<w:drawing\b|<w:pict\b/.test(el) && texte.length < 40) {
+        const image = /<w:drawing\b|<w:pict\b/.test(el);
+        // Un logo est une image seule (pas une zone de texte d'exemple)
+        if (image && texte.length < 40 && !/<w:txbxContent\b/.test(el)) {
             logo += el.replace(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/g, "");
             continue;
         }
-        if (texte) break;
+        if (texte || image) break;
     }
 
     const echapper = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    zip.file("word/document.xml", docXml.slice(0, debutBody) + logo + corps + sect + docXml.slice(finBody));
+    // Garde-fou : si le logo repris casse la structure, on écrit sans lui
+    const avecLogo = logo + corps + sect;
+    const sur = equilibre(avecLogo) ? avecLogo : corps + sect;
+    zip.file("word/document.xml", docXml.slice(0, debutBody) + sur + docXml.slice(finBody));
 
     // En-têtes et pieds de page : on garde tout, on remplit seulement les repères
     for (const nom of Object.keys(zip.files).filter((n) => /^word\/(header|footer)\d*\.xml$/.test(n))) {
@@ -233,4 +263,41 @@ export async function docxAvecCorps(modele: Buffer, corps: string, reperes: { ti
         );
     }
     return Buffer.from(await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
+}
+
+/* Découpage XML minimal, sans dépendance : balises ouvrantes, fermantes et autofermantes. */
+const BALISE = /<(\/?)([A-Za-z][\w:.-]*)\b[^>]*?(\/?)>/g;
+
+/** Enfants directs du corps du document (paragraphes, tableaux, contrôles de contenu, sectPr…). */
+function enfantsDuCorps(xml: string): string[] {
+    const enfants: string[] = [];
+    let profondeur = 0;
+    let debut = -1;
+    for (const m of xml.matchAll(BALISE)) {
+        if (m[0].startsWith("<?") || m[0].startsWith("<!")) continue;
+        const fermante = m[1] === "/";
+        const auto = m[3] === "/";
+        if (!fermante && profondeur === 0) debut = m.index!;
+        if (auto) {
+            if (profondeur === 0) enfants.push(xml.slice(debut, m.index! + m[0].length));
+            continue;
+        }
+        if (fermante) {
+            profondeur--;
+            if (profondeur === 0) enfants.push(xml.slice(debut, m.index! + m[0].length));
+        } else profondeur++;
+    }
+    return enfants;
+}
+
+/** Vrai si chaque balise ouverte est refermée, dans l'ordre. */
+function equilibre(xml: string): boolean {
+    const pile: string[] = [];
+    for (const m of xml.matchAll(BALISE)) {
+        if (m[3] === "/") continue;
+        if (m[1] === "/") {
+            if (pile.pop() !== m[2]) return false;
+        } else pile.push(m[2]);
+    }
+    return pile.length === 0;
 }

@@ -67,7 +67,8 @@ export default class RevueController {
     async telecharger(req: AuthRequest, res: Response, next: NextFunction) {
         try {
             if (!req.user) throw new HttpException(401, "Unauthorized");
-            const { titre, format, contenu } = await revueDePresseService.getRevue(req.user.id_user, req.params.id as string);
+            const voulu = req.query.format === "pdf" || req.query.format === "docx" ? req.query.format : undefined;
+            const { titre, format, contenu } = await revueDePresseService.getRevue(req.user.id_user, req.params.id as string, voulu);
             const ext = format === "docx" ? "docx" : "pdf";
             const nom = `${titre.replace(/[\\/:*?"<>|]+/g, " ").trim() || "revue"}.${ext}`;
             res.setHeader("Content-Type", MIME[ext]);

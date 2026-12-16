@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import JSZip from "jszip";
-import { dessinerPapier, docxAvecCorps, papierPdf } from "./modeles/papierEnTete";
+import { bandesPng, dessinerPapier, docxAvecCorps, papierPdf } from "./modeles/papierEnTete";
+import { docxVersPdf, docxVierge } from "./modeles/formats";
 import { LIBELLES_CATEGORIES, filtreCategories, sansDoublons, type Categorie } from "./modeles/categories";
 import fs from "fs/promises";
 import { db } from "../config/db";
@@ -177,10 +178,8 @@ export class RevueDePresseService {
         const octets = await this.octetsModele(modele);
         const format: TypeDocument = modele.type === "docx" ? "docx" : "pdf";
         const titre = params.titre.trim().slice(0, 160);
-        const contenu =
-            format === "docx"
-                ? await this.genererDocx(octets, titre, articles, jours, params.categories)
-                : await this.genererPdf(octets, titre, articles, jours, params.categories);
+        const { docx, pdf } = await this.deuxFormats(octets, format, titre, articles, jours, params.categories);
+        const contenu = format === "docx" ? docx : pdf;
 
         return db.revueDePresse.create({
             data: {
@@ -189,11 +188,28 @@ export class RevueDePresseService {
                 dossier_id: params.dossier_id ?? null,
                 titre,
                 contenu: new Uint8Array(contenu),
+                contenu_pdf: new Uint8Array(pdf),
+                contenu_docx: new Uint8Array(docx),
                 format,
                 nb_articles: articles.length,
             },
             select: { id_revue: true, titre: true, format: true, nb_articles: true, createdAt: true },
         });
+    }
+
+    /**
+     * Word et PDF. Modèle Word : PDF converti du Word (LibreOffice), sinon PDF simple.
+     * Modèle PDF : Word vierge avec l'en-tête et le pied du modèle en image.
+     */
+    private async deuxFormats(octets: Buffer, format: TypeDocument, titre: string, articles: ArticleRevue[], jours: number, categories?: Categorie[]) {
+        if (format === "docx") {
+            const docx = await this.genererDocx(octets, titre, articles, jours, categories);
+            const pdf = (await docxVersPdf(docx)) ?? (await this.genererPdf(null, titre, articles, jours, categories));
+            return { docx, pdf };
+        }
+        const pdf = await this.genererPdf(octets, titre, articles, jours, categories);
+        const docx = await this.genererDocx(await docxVierge(await bandesPng(octets)), titre, articles, jours, categories);
+        return { docx, pdf };
     }
 
     /** Par catégorie, dans l'ordre du sommaire ; les articles sans catégorie à la fin. */
@@ -211,7 +227,7 @@ export class RevueDePresseService {
      * PDF : seule la revue est écrite. Du modèle, on ne reprend que l'en-tête et le pied de page
      * (leur dessin seulement : ni liens, ni actions, ni formulaires), jamais son contenu d'exemple.
      */
-    private async genererPdf(modele: Buffer, titre: string, articles: ArticleRevue[], jours: number, categories?: Categorie[]): Promise<Buffer> {
+    private async genererPdf(modele: Buffer | null, titre: string, articles: ArticleRevue[], jours: number, categories?: Categorie[]): Promise<Buffer> {
         const doc = await PDFDocument.create();
         const papier = await papierPdf(doc, modele);
         const W = papier.largeur;
@@ -300,9 +316,12 @@ export class RevueDePresseService {
         return docxAvecCorps(modele, corps, { titre, date: dateLongue(now) });
     }
 
-    async getRevue(userId: string, id_revue: string) {
+    async getRevue(userId: string, id_revue: string, voulu?: "pdf" | "docx") {
         const revue = await db.revueDePresse.findUnique({ where: { id_revue } });
         if (!revue || revue.user_id !== userId) throw new HttpException(404, "Revue introuvable");
+        // Format demandé s'il a été produit (revues récentes), sinon le format d'origine
+        const autre = voulu === "pdf" ? revue.contenu_pdf : voulu === "docx" ? revue.contenu_docx : null;
+        if (voulu && autre) return { titre: revue.titre, format: voulu, contenu: Buffer.from(autre) };
         let contenu: Buffer | null = revue.contenu ? Buffer.from(revue.contenu) : null;
         if (!contenu && revue.chemin_fichier) contenu = await fs.readFile(revue.chemin_fichier).catch(() => null);
         if (!contenu) throw new HttpException(410, "Le fichier de cette revue n’existe plus. Génère-la à nouveau.");
@@ -314,7 +333,14 @@ export class RevueDePresseService {
             where: { user_id: userId },
             orderBy: { createdAt: "desc" },
             take: 50,
-            select: { id_revue: true, titre: true, format: true, nb_articles: true, createdAt: true, modele: { select: { nom: true } } },
+            select: {
+                id_revue: true,
+                titre: true,
+                format: true,
+                nb_articles: true,
+                createdAt: true,
+                modele: { select: { nom: true } },
+            },
         });
     }
 }
