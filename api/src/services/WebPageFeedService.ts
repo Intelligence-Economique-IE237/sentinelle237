@@ -45,7 +45,7 @@ const MOIS: Record<string, number> = {
 
 export type WebPageFeed = ParsedFeed & { finalUrl: string; insecureTls: boolean };
 
-type FetchResult = { body: string; finalUrl: string; status: number; contentType: string };
+type FetchResult = { body: string; buf: Buffer; finalUrl: string; status: number; contentType: string };
 
 function stripAccents(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -96,28 +96,71 @@ function build(y: number, mo: number, d: number, h = 12, mi = 0): Date | null {
   return date;
 }
 
+/** Texte d'un élément avec un espace entre chaque morceau (cellules, balises) : « 10/12/2026 Arrêté… » */
+function texteEspace(el: AnyNode | undefined): string {
+  if (!el) return "";
+  const morceaux: string[] = [];
+  const visiter = (n: AnyNode) => {
+    if (n.type === "text") morceaux.push((n as unknown as { data: string }).data);
+    else if ("children" in n && Array.isArray((n as Element).children)) (n as Element).children.forEach(visiter);
+  };
+  visiter(el);
+  return clean(morceaux.join(" "));
+}
+
+/** Lien vers un fichier PDF (texte officiel, communiqué, décision…) */
+export const estDocument = (url: string) => /\.pdf($|[?#])/i.test(url);
+
+/** « communique-de-presse-CPM_15-12-25.pdf » → « Communique de presse CPM 15 12 25 » */
+function titreDepuisNom(url: string) {
+  let nom = url.split("?")[0].split("/").pop() ?? "";
+  try {
+    nom = decodeURIComponent(nom);
+  } catch {
+    /* nom déjà lisible */
+  }
+  const t = clean(nom.replace(/\.pdf$/i, "").replace(/[_\-+]+/g, " "));
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : "Document sans titre";
+}
+
+/** Date lisible dans le nom ou le chemin du fichier (…/2026/03/…, CPM_15-12-25, 29-06-2026) */
+function dateDansNom(url: string): Date | null {
+  const chemin = (() => {
+    try {
+      return decodeURIComponent(url);
+    } catch {
+      return url;
+    }
+  })();
+  const nom = chemin.split("/").pop() ?? "";
+  return parseDateFr(nom.replace(/[_]/g, "-")) ?? (() => {
+    const m = chemin.match(/\/(20\d{2})\/(\d{2})\/(?:(\d{2})\/)?/);
+    return m ? parseDateFr(`${m[1]}-${m[2]}-${m[3] ?? "01"}`) : null;
+  })();
+}
+
 export class WebPageFeedService {
   /** Récupère la page. Les sites publics ont souvent un certificat expiré : on réessaie alors sans vérification TLS. */
-  private async fetchPage(pageUrl: string): Promise<FetchResult & { insecureTls: boolean }> {
+  private async fetchPage(pageUrl: string, maxBytes = MAX_BYTES): Promise<FetchResult & { insecureTls: boolean }> {
     try {
-      return { ...(await this.request(pageUrl, true)), insecureTls: false };
+      return { ...(await this.request(pageUrl, true, 0, maxBytes)), insecureTls: false };
     } catch (err) {
       const code = (err as NodeJS.ErrnoException)?.code ?? "";
       const tlsError =
         /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ERR_TLS|DEPTH_ZERO|UNABLE_TO_GET_ISSUER|HOSTNAME_MISMATCH|ERR_SSL/i.test(code);
       if (tlsError) {
         console.warn(`[web-feed]: certificat TLS invalide pour ${new URL(pageUrl).hostname} (${code}), lecture sans vérification`);
-        return { ...(await this.request(pageUrl, false)), insecureTls: true };
+        return { ...(await this.request(pageUrl, false, 0, maxBytes)), insecureTls: true };
       }
       // Site uniquement en http
       if (pageUrl.startsWith("https://") && /ECONNREFUSED|ECONNRESET|EPROTO/i.test(code)) {
-        return { ...(await this.request(pageUrl.replace(/^https:/, "http:"), true)), insecureTls: false };
+        return { ...(await this.request(pageUrl.replace(/^https:/, "http:"), true, 0, maxBytes)), insecureTls: false };
       }
       throw err;
     }
   }
 
-  private request(url: string, verifyTls: boolean, redirects = 0): Promise<FetchResult> {
+  private request(url: string, verifyTls: boolean, redirects = 0, maxBytes = MAX_BYTES): Promise<FetchResult> {
     const parsed = new URL(url);
     assertPublicUrl(parsed);
     const lib = parsed.protocol === "http:" ? http : https;
@@ -140,7 +183,7 @@ export class WebPageFeedService {
             res.resume();
             if (redirects >= 5) return reject(new HttpException(422, "Trop de redirections"));
             const next = new URL(res.headers.location, parsed).toString();
-            return resolve(this.request(next, verifyTls, redirects + 1));
+            return resolve(this.request(next, verifyTls, redirects + 1, maxBytes));
           }
           let stream: NodeJS.ReadableStream = res;
           const enc = String(res.headers["content-encoding"] ?? "");
@@ -151,7 +194,7 @@ export class WebPageFeedService {
           let size = 0;
           stream.on("data", (c: Buffer) => {
             size += c.length;
-            if (size > MAX_BYTES) {
+            if (size > maxBytes) {
               req.destroy();
               reject(new HttpException(422, "Page trop volumineuse"));
             } else chunks.push(c);
@@ -163,7 +206,7 @@ export class WebPageFeedService {
             let body = buf.toString("utf8");
             const metaCharset = /<meta[^>]+charset=["']?([\w-]+)/i.exec(body.slice(0, 3000))?.[1]?.toLowerCase();
             if ((charset ?? metaCharset)?.match(/iso-8859-1|latin1|windows-1252/)) body = buf.toString("latin1");
-            resolve({ body, finalUrl: url, status, contentType });
+            resolve({ body, buf, finalUrl: url, status, contentType });
           });
           stream.on("error", reject);
         }
@@ -171,6 +214,13 @@ export class WebPageFeedService {
       req.on("timeout", () => req.destroy(Object.assign(new Error("timeout"), { code: "ETIMEDOUT" })));
       req.on("error", reject);
     });
+  }
+
+  /** Télécharge un document officiel (PDF), 15 Mo au plus. */
+  async telechargerDocument(url: string): Promise<{ octets: Buffer; type: string }> {
+    const r = await this.fetchPage(url, 15 * 1024 * 1024);
+    if (r.status >= 400) throw new HttpException(422, `Le site a répondu HTTP ${r.status}`);
+    return { octets: r.buf, type: r.contentType };
   }
 
   async parsePage(pageUrl: string): Promise<WebPageFeed> {
@@ -308,7 +358,8 @@ export class WebPageFeedService {
       const link = this.abs(href, base);
       if (!link || NAV_HREF.test(href) || SOCIAL.test(link) || !sameSite(link)) return;
       if (link.replace(/\/$/, "") === origin.toString().replace(/\/$/, "")) return;
-      const text = this.titleFor($, a);
+      // Lien vers un document (PDF) : « Télécharger » ne dit rien, on prend le texte autour ou le nom du fichier
+      const text = estDocument(link) ? this.titreDocument($, a, link) : this.titleFor($, a);
       if (text.length < MIN_TITLE || NAV_TEXT.test(text)) return;
 
       // Bloc répété : on remonte tant que le parent n'a pas au moins 2 frères de même signature
@@ -375,10 +426,13 @@ export class WebPageFeedService {
     const $b = $(block);
     // Le titre du bloc (souvent un h2/h3 qui contient le lien) prime sur le texte brut du lien
     const heading = clean($b.find("h1,h2,h3,h4,h5,h6").first().text());
-    const linkText = this.titleFor($, a);
+    const lienA = this.abs($(a).attr("href") ?? "", base);
+    const document = !!lienA && estDocument(lienA);
+    const linkText = document ? this.titreDocument($, a, lienA!) : this.titleFor($, a);
     const title = heading.length >= MIN_TITLE ? heading : linkText;
-    const headingLink = $b.find("h1 a[href],h2 a[href],h3 a[href],h4 a[href]").first().attr("href");
-    const link = this.abs(headingLink ?? $(a).attr("href") ?? "", base);
+    // Pour un document, on garde le lien du fichier lui-même : c'est le texte officiel original
+    const headingLink = document ? null : $b.find("h1 a[href],h2 a[href],h3 a[href],h4 a[href]").first().attr("href");
+    const link = document ? lienA : this.abs(headingLink ?? $(a).attr("href") ?? "", base);
     if (!link || title.length < MIN_TITLE) return null;
 
     const timeEl = $b.find("time").first();
@@ -394,7 +448,7 @@ export class WebPageFeedService {
     const date =
       parseDateFr(dateText) ??
       (blocUnique ? parseDateFr(clean($b.find("[class*=date],[class*=time],[class*=meta],[class*=publi]").first().text())) : null) ??
-      (blocUnique ? parseDateFr(clean($b.text()).replace(title, "")) : null);
+      (blocUnique ? parseDateFr(texteEspace(block).replace(title, "")) : null);
 
     const img = $b.find("img").first();
     const src =
@@ -414,9 +468,27 @@ export class WebPageFeedService {
       title: title.slice(0, 300),
       link,
       contentSnippet: description?.slice(0, 400),
-      isoDate: date?.toISOString(),
+      isoDate: (date ?? (document ? dateDansNom(link) : null))?.toISOString(),
       enclosure: image ? { url: image } : undefined,
+      ...(document ? { document: true } : {}),
     };
+  }
+
+  /** Titre d'un lien vers un document : texte du lien s'il est parlant, sinon la ligne qui le contient, sinon le nom du fichier. */
+  private titreDocument($: cheerio.CheerioAPI, a: Element, link: string): string {
+    const propre = (t: string) =>
+      clean(
+        t
+          .replace(/\(([^)]*\b(pdf|[kmg]o|[kmg]b)\b[^)]*)\)/gi, " ")
+          .replace(/(t[ée]l[ée]charger|download|\bpdf\b|\bvoir\b|\blire\b|\bconsulter\b|\bouvrir\b)/gi, " ")
+          // Date en tête de ligne : elle est reprise comme date de publication, pas dans le titre
+          .replace(/^\s*\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\s*/, " ")
+      );
+    const direct = propre(this.titleFor($, a));
+    if (direct.length >= MIN_TITLE && !NAV_TEXT.test(direct)) return direct;
+    const ligne = propre(texteEspace($(a).closest("li,tr,p,h1,h2,h3,h4,h5,dd,figure").get(0)));
+    if (ligne.length >= MIN_TITLE && ligne.length <= 300) return ligne;
+    return titreDepuisNom(link);
   }
 
   private dedupe(items: ParsedFeed["items"]): ParsedFeed["items"] {

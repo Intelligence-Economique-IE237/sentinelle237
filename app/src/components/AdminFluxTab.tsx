@@ -21,6 +21,7 @@ import {
   MSegmented,
   MSelect,
   MSkeleton,
+  MSwitch,
   MTextarea,
 } from "@/components/mira/mira"
 import { mButtonClasses } from "@/components/mira/mira-styles"
@@ -538,6 +539,8 @@ function CouvertureDialog({ flux, onClose, onSaved }: { flux: AdminFluxItem | nu
   const [pays, setPays] = useState("")
   const [region, setRegion] = useState("")
   const [ville, setVille] = useState("")
+  const [officiel, setOfficiel] = useState(false)
+  const [organisme, setOrganisme] = useState("")
   const [saving, setSaving] = useState(false)
   const [pour, setPour] = useState<string | null>(null)
 
@@ -546,13 +549,21 @@ function CouvertureDialog({ flux, onClose, onSaved }: { flux: AdminFluxItem | nu
     setPays(flux.pays ?? "")
     setRegion(flux.region ?? "")
     setVille(flux.ville ?? "")
+    setOfficiel(!!flux.officiel)
+    setOrganisme(flux.organisme ?? "")
   }
 
   async function save() {
     if (!flux) return
     setSaving(true)
     try {
-      await updateFluxAdmin(flux.id_flux, { pays: pays.trim() || null, region: region.trim() || null, ville: ville.trim() || null })
+      await updateFluxAdmin(flux.id_flux, {
+        pays: pays.trim() || null,
+        region: region.trim() || null,
+        ville: ville.trim() || null,
+        officiel,
+        organisme: officiel ? organisme.trim() || null : null,
+      })
       onSaved()
       onClose()
     } catch (err) {
@@ -566,7 +577,7 @@ function CouvertureDialog({ flux, onClose, onSaved }: { flux: AdminFluxItem | nu
     <MDialog
       open={!!flux}
       onOpenChange={(open) => !open && onClose()}
-      title="Couverture géographique"
+      title="Couverture et statut"
       description={flux ? `${flux.nom} · laisse vide ce qui ne s’applique pas (un média national n’a pas de ville).` : undefined}
       footer={
         <>
@@ -588,6 +599,18 @@ function CouvertureDialog({ flux, onClose, onSaved }: { flux: AdminFluxItem | nu
       <MField label="Ville" htmlFor="couv-ville">
         <MInput id="couv-ville" value={ville} onChange={(e) => setVille(e.target.value)} placeholder="Douala" />
       </MField>
+      <div className="flex items-center justify-between gap-4 border-t border-ligne pt-4">
+        <label htmlFor="couv-officiel" className="ty-body">
+          Source officielle
+          <span className="block ty-foot text-encre2">Journal officiel, régulateur, ministère… Ses textes portent le badge « Officiel ».</span>
+        </label>
+        <MSwitch id="couv-officiel" checked={officiel} onChange={setOfficiel} />
+      </div>
+      {officiel && (
+        <MField label="Organisme émetteur" htmlFor="couv-organisme">
+          <MInput id="couv-organisme" value={organisme} onChange={(e) => setOrganisme(e.target.value)} placeholder="COBAC, BEAC, MINFI…" />
+        </MField>
+      )}
     </MDialog>
   )
 }

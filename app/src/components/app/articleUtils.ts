@@ -19,6 +19,12 @@ export interface DisplayArticle {
   reaction: ReactionArticle | null
   /** Présent dans le fil « Pour toi » : raison de la recommandation, découverte ou non. */
   reco?: RecoInfo | null
+  /** Source officielle, et organisme émetteur (« COBAC », « MINFI »…) */
+  officiel?: boolean
+  organisme?: string | null
+  /** Le lien est le document original (PDF) ; `scanne` : sans texte lisible */
+  document?: boolean
+  scanne?: boolean
 }
 
 /* ------------------------------------------------------------------ */

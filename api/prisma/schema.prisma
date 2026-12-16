@@ -122,6 +122,10 @@ model Flux {
   categorie_id    String?
   categorie       CategorieFlux? @relation(fields: [categorie_id], references: [id_categorie])
   is_suggestion   Boolean        @default(false)
+  /// Source officielle (Journal officiel, régulateur, ministère…) : ses textes portent le badge « officiel »
+  officiel        Boolean        @default(false)
+  /// Organisme émetteur affiché (ex. « COBAC », « MINFI »)
+  organisme       String?
   last_crawled_at DateTime?
   created_by      String?
   createdByUser   User?          @relation("FluxCreator", fields: [created_by], references: [id_user])
@@ -260,6 +264,12 @@ model Article {
   date_publication DateTime?
   categorie        CategorieArticle?
   resume           String?
+  /// Le lien pointe vers un document (PDF) : c'est le texte original
+  document         Boolean              @default(false)
+  /// PDF scanné (image sans texte) : signalé avec son lien, sans résumé
+  scanne           Boolean              @default(false)
+  /// Texte intégral lu dans le document (100 000 caractères au plus)
+  texte            String?
   interactions     ArticleInteraction[]
   signals          ArticleSignal[]
   createdAt        DateTime             @default(now())

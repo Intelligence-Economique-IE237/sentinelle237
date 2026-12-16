@@ -1,4 +1,6 @@
 import { enrichMissing, findSiteLogo, pickDescription, pickImage } from "../utils/articleMedia";
+import { lireDocument } from "./DocumentOfficielService";
+import { db } from "../config/db";
 import { FluxType, type Prisma } from "@prisma/client";
 import FluxRepository from "../repositories/FluxRepository";
 import ArticleRepository from "../repositories/ArticleRepository";
@@ -176,11 +178,14 @@ export default class FluxService {
     const known = new Set(
         (await this.articleRepository.getByLiens(flux_id, withLink.map((i) => i.link as string))).map((a) => a.lien)
     );
-    const prepared = await enrichMissing(
-        withLink
-            .filter((item) => !known.has(item.link as string))
-            .map((item) => ({ item, image: pickImage(item), description: pickDescription(item) }))
-    );
+    const nouveaux = withLink.filter((item) => !known.has(item.link as string));
+    // Les documents (PDF) n'ont ni image ni page à lire : ils sont lus à part, après l'enregistrement
+    const prepared = [
+        ...(await enrichMissing(
+            nouveaux.filter((item) => !item.document).map((item) => ({ item, image: pickImage(item), description: pickDescription(item) }))
+        )),
+        ...nouveaux.filter((item) => item.document).map((item) => ({ item, image: null, description: null })),
+    ];
 
     const data: Prisma.ArticleCreateManyInput[] = prepared
         .map(({ item, image, description }) => ({
@@ -192,6 +197,7 @@ export default class FluxService {
           image,
           auteur: extractText(item.creator as unknown) ?? null,
           date_publication: safeDate(item.isoDate) ?? safeDate(item.pubDate),
+          document: item.document === true,
         }));
 
     if (data.length === 0) return 0;
@@ -199,10 +205,35 @@ export default class FluxService {
     // count = articles réellement nouveaux (les doublons sont ignorés)
     const { count } = await this.articleRepository.createMany(data);
 
-    this.classifierArticlesEnArrierePlan(flux_id, data).catch((err) =>
-        console.error("[classification]: erreur non bloquante:", err)
-    );
+    // Documents : lecture du PDF d'abord (le texte sert au classement), puis classement
+    const documents = data.filter((d) => d.document);
+    void this.lireDocumentsEnArrierePlan(flux_id, documents.map((d) => d.lien))
+        .catch((err) => console.error("[documents]: erreur non bloquante:", err))
+        .finally(() =>
+            this.classifierArticlesEnArrierePlan(flux_id, data).catch((err) =>
+                console.error("[classification]: erreur non bloquante:", err)
+            )
+        );
     return count;
+  }
+
+  /** Lit les PDF nouvellement collectés, deux à la fois : texte intégral, résumé, ou repérage d'un scan. */
+  private async lireDocumentsEnArrierePlan(flux_id: string, liens: string[]) {
+    const file = [...liens];
+    const lire = async () => {
+      for (let lien = file.shift(); lien; lien = file.shift()) {
+        try {
+          const d = await lireDocument(lien);
+          await db.article.updateMany({
+            where: { flux_id, lien },
+            data: { texte: d.texte, scanne: d.scanne, ...(d.resume ? { description: d.resume } : {}) },
+          });
+        } catch (e) {
+          console.warn(`[documents]: ${lien} non lu :`, e instanceof Error ? e.message : e);
+        }
+      }
+    };
+    await Promise.all([lire(), lire()]);
   }
 
   private async classifierArticlesEnArrierePlan(flux_id: string, articlesData: Prisma.ArticleCreateManyInput[]) {
@@ -515,9 +546,10 @@ export default class FluxService {
     const update: Prisma.FluxUpdateInput = {};
     if (data.zone !== undefined) update.zone = data.zone;
     if (data.logo !== undefined) update.logo = data.logo;
-    for (const k of ["pays", "region", "ville"] as const) {
+    for (const k of ["pays", "region", "ville", "organisme"] as const) {
       if (data[k] !== undefined) update[k] = data[k] || null;
     }
+    if (data.officiel !== undefined) update.officiel = data.officiel;
     if (data.categorie_id === null) {
       update.categorie = { disconnect: true };
     } else if (data.categorie_id !== undefined) {

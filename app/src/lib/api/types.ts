@@ -60,6 +60,9 @@ export interface Categorie {
 export interface Flux {
   id_flux: string
   nom: string
+  /** Source officielle (Journal officiel, régulateur, ministère…) */
+  officiel?: boolean
+  organisme?: string | null
   lien_rss: string
   url_site: string
   type: FluxType
@@ -202,6 +205,10 @@ export interface FluxArticle {
   favori: boolean
   reaction?: ReactionArticle | null
   note?: string | null
+  /** Le lien est un document (PDF) : le texte officiel original */
+  document?: boolean
+  /** PDF scanné : pas de résumé, seulement le lien */
+  scanne?: boolean
 }
 
 
@@ -214,7 +221,7 @@ export interface RecoInfo {
 
 export interface PourToiArticle extends FluxArticle {
   flux_id: string
-  flux: { id_flux: string; nom: string; logo: string | null; categorie_id: string | null }
+  flux: { id_flux: string; nom: string; logo: string | null; categorie_id: string | null; officiel?: boolean; organisme?: string | null }
   reco: RecoInfo | null
 }
 
@@ -528,6 +535,8 @@ export interface AdminFluxItem {
   pays?: string | null
   region?: string | null
   ville?: string | null
+  officiel?: boolean
+  organisme?: string | null
   categorie_id: string | null
   is_suggestion: boolean
   last_crawled_at: string | null
