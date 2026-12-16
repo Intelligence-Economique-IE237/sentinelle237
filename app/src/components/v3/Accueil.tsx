@@ -13,6 +13,7 @@ import { codePays, porteeFlux, regionDeVille, type Zone } from "@/lib/zones"
 import { cn } from "@/lib/utils"
 import { CarteUne, FinDeListe, LigneArticle, PastilleSource, RangeeUne, SqueletteListe } from "./articles"
 import { Bouton, BoutonRond, Spinner } from "./ui"
+import { BandeauAnnonce } from "./BandeauAnnonce"
 import { timeAgo } from "@/components/app/articleUtils"
 
 export type Onglet = "pour-toi" | "zone" | "suivis" | "tendances"
@@ -132,6 +133,7 @@ export function AccueilV3({
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_340px]">
     <div className="flex min-w-0 flex-col">
+      <BandeauAnnonce />
       {/* En-tête (ordinateur) : recherche, alertes, sujets en hashtags */}
       <div className="hidden lg:block">
         <div className="flex items-center gap-3">

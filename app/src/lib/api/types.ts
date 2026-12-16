@@ -537,6 +537,11 @@ export interface AdminFluxItem {
   ville?: string | null
   officiel?: boolean
   organisme?: string | null
+  actif?: boolean
+  derniere_erreur?: string | null
+  derniere_erreur_at?: string | null
+  nb_articles?: number
+  nb_abonnes?: number
   categorie_id: string | null
   is_suggestion: boolean
   last_crawled_at: string | null
@@ -550,10 +555,17 @@ export interface AdminFluxListParams {
   limit?: number
   type?: string
   categorie?: string
+  q?: string
+  officiel?: "oui" | "non"
+  actif?: "oui" | "non"
+  catalogue?: "oui" | "non"
+  erreur?: "oui" | "non"
+  tri?: "recent" | "nom" | "articles" | "abonnes" | "collecte"
 }
 
 export interface AdminFluxListResponse {
   flux: AdminFluxItem[]
+  resume?: { total: number; suspendus: number; enErreur: number; officiels: number }
   pagination: {
     total: number
     page: number

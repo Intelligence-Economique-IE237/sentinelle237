@@ -1,23 +1,25 @@
 import { useRef, useState } from "react"
 import { Link, Navigate } from "react-router-dom"
-import { ArrowLeft, Brain, LayoutDashboard, Rss, Sparkles, Tag, Users } from "lucide-react"
+import { ArrowLeft, Bell, Brain, LayoutDashboard, Rss, Sparkles, Tag, Users } from "lucide-react"
 import { AdminUsersTab } from "@/components/AdminUsersTab"
 import { AdminFluxTab } from "@/components/AdminFluxTab"
 import { AdminCategoriesTab } from "@/components/AdminCategoriesTab"
 import { AdminMLTab } from "@/components/AdminMLTab"
 import { AdminRecoTab } from "@/components/AdminRecoTab"
+import { AdminAnnoncesTab } from "@/components/AdminAnnoncesTab"
 import { AdminVueEnsemble } from "@/components/v3/AdminVueEnsemble"
 import { Avatar } from "@/components/v3/Avatar"
 import { useAuth } from "@/context/AuthContext"
 import { useScrollReveal } from "@/hooks/useScrollReveal"
 import { cn } from "@/lib/utils"
 
-export type AdminView = "overview" | "users" | "flux" | "categories" | "reco" | "ml"
+export type AdminView = "overview" | "users" | "flux" | "notifications" | "categories" | "reco" | "ml"
 
 const NAV: { view: AdminView; label: string; icon: typeof LayoutDashboard }[] = [
   { view: "overview", label: "Vue d’ensemble", icon: LayoutDashboard },
   { view: "users", label: "Utilisateurs", icon: Users },
   { view: "flux", label: "Flux", icon: Rss },
+  { view: "notifications", label: "Notifications", icon: Bell },
   { view: "categories", label: "Catégories", icon: Tag },
   { view: "reco", label: "Recommandation", icon: Sparkles },
   { view: "ml", label: "Modèle ML", icon: Brain },
@@ -111,6 +113,7 @@ export default function Admin() {
           {selected === "overview" && <AdminVueEnsemble onVoirFlux={() => setSelected("flux")} />}
           {selected === "users" && <AdminUsersTab />}
           {selected === "flux" && <AdminFluxTab />}
+          {selected === "notifications" && <AdminAnnoncesTab />}
           {selected === "categories" && <AdminCategoriesTab />}
           {selected === "reco" && <AdminRecoTab />}
           {selected === "ml" && <AdminMLTab />}

@@ -22,6 +22,7 @@ import type {
   ListSuggestionsQuery,
   ListMyFluxQuery,
   UpdateFluxByAdminInput,
+  CreateFluxAdminInput,
 } from "../validations/FluxValidations";
 import NotificationService from "./NotificationService";
 
@@ -456,9 +457,16 @@ export default class FluxService {
         const nouveaux = await this.saveArticles(flux.id_flux, items);
         // Première collecte d'un flux : tout l'historique arrive d'un coup, on ne notifie pas
         if (nouveaux > 0 && flux.last_crawled_at) nouveauxParFlux.set(flux.id_flux, nouveaux);
-        await this.fluxRepository.update(flux.id_flux, { last_crawled_at: new Date() });
+        await this.fluxRepository.update(flux.id_flux, { last_crawled_at: new Date(), derniere_erreur: null, derniere_erreur_at: null });
         result.refreshed++;
       } catch (err) {
+        await db.flux
+          .update({
+            where: { id_flux: flux.id_flux },
+            // last_crawled_at avancé aussi : une source en panne n'est pas réessayée à chaque tournée
+            data: { derniere_erreur: (err instanceof Error ? err.message : "erreur inconnue").slice(0, 500), derniere_erreur_at: new Date(), last_crawled_at: new Date() },
+          })
+          .catch(() => undefined);
         result.failed.push({
           id_flux: flux.id_flux,
           nom: flux.nom,
@@ -526,10 +534,51 @@ export default class FluxService {
       const categorieId = await this.resolveCategorieId(query.categorie);
       where.categorie_id = categorieId ?? "__aucune__";
     }
+    if (query.q) {
+      where.OR = [
+        { nom: { contains: query.q, mode: "insensitive" } },
+        { lien_rss: { contains: query.q, mode: "insensitive" } },
+        { url_site: { contains: query.q, mode: "insensitive" } },
+        { organisme: { contains: query.q, mode: "insensitive" } },
+      ];
+    }
+    if (query.officiel) where.officiel = query.officiel === "oui";
+    if (query.actif) where.actif = query.actif === "oui";
+    if (query.catalogue) where.is_suggestion = query.catalogue === "oui";
+    if (query.erreur === "oui") where.derniere_erreur = { not: null };
+    if (query.erreur === "non") where.derniere_erreur = null;
 
-    const { flux, total } = await this.fluxRepository.getAll({ skip, take: query.limit, where });
+    const orderBy: Prisma.FluxOrderByWithRelationInput =
+      query.tri === "nom"
+        ? { nom: "asc" }
+        : query.tri === "articles"
+          ? { articles: { _count: "desc" } }
+          : query.tri === "abonnes"
+            ? { subscribers: { _count: "desc" } }
+            : query.tri === "collecte"
+              ? { last_crawled_at: { sort: "asc", nulls: "first" } }
+              : { createdAt: "desc" };
+
+    const [flux, total, resume] = await Promise.all([
+      db.flux.findMany({
+        where,
+        skip,
+        take: query.limit,
+        orderBy,
+        include: { _count: { select: { articles: true, subscribers: true } } },
+      }),
+      db.flux.count({ where }),
+      // Vue d'ensemble, quels que soient les filtres
+      Promise.all([
+        db.flux.count(),
+        db.flux.count({ where: { actif: false } }),
+        db.flux.count({ where: { derniere_erreur: { not: null }, actif: true } }),
+        db.flux.count({ where: { officiel: true } }),
+      ]),
+    ]);
     return {
-      flux,
+      flux: flux.map(({ _count, ...f }) => ({ ...f, nb_articles: _count.articles, nb_abonnes: _count.subscribers })),
+      resume: { total: resume[0], suspendus: resume[1], enErreur: resume[2], officiels: resume[3] },
       pagination: {
         total,
         page: query.page,
@@ -537,6 +586,59 @@ export default class FluxService {
         totalPages: Math.max(Math.ceil(total / query.limit), 1),
       },
     };
+  }
+
+  /** Ajout d'une source par l'admin : même détection que pour un utilisateur (RSS, sinon page web). */
+  async createByAdmin(input: CreateFluxAdminInput, adminId: string) {
+    const r = await this.create({ identifiant: input.identifiant, nom: input.nom, categorie: input.categorie, type: FluxType.rss } as CreateFluxInput, adminId).catch(
+      async (e) => {
+        // Déjà suivie par l'admin : la source existe, on applique seulement les réglages
+        if (e instanceof HttpException && e._statusCode === 409) {
+          const crawl = await this.crawlByType({ identifiant: input.identifiant, type: FluxType.rss } as CreateFluxInput);
+          const existant = await this.fluxRepository.getByLienRss(crawl.lien_rss);
+          if (existant) return { flux: existant, alreadyExisted: true, total: 0 };
+        }
+        throw e;
+      }
+    );
+    const flux = await db.flux.update({
+      where: { id_flux: r.flux.id_flux },
+      data: {
+        is_suggestion: input.catalogue,
+        officiel: input.officiel,
+        organisme: input.officiel ? input.organisme || null : null,
+      },
+    });
+    if (!input.suivre) await this.userFluxRepository.unsubscribe(adminId, flux.id_flux).catch(() => undefined);
+    return { flux, articles: r.total ?? 0, existait: r.alreadyExisted };
+  }
+
+  /** Collecte immédiate par l'admin, sans délai minimum ni abonnement. */
+  async refreshByAdmin(id_flux: string) {
+    const flux = await this.fluxRepository.getById(id_flux);
+    if (!flux) throw new HttpException(404, "Flux introuvable");
+    try {
+      await this.backfillLogo(flux);
+      const items = await this.crawlExistingFlux(flux);
+      const nouveaux = await this.saveArticles(flux.id_flux, items);
+      await db.flux.update({ where: { id_flux }, data: { last_crawled_at: new Date(), derniere_erreur: null, derniere_erreur_at: null } });
+      return { nouveaux, lus: items.length };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "erreur inconnue";
+      await db.flux.update({ where: { id_flux }, data: { derniere_erreur: message.slice(0, 500), derniere_erreur_at: new Date() } });
+      throw new HttpException(422, `Collecte impossible : ${message}`);
+    }
+  }
+
+  /** Suppression définitive : la source, ses articles et les abonnements. */
+  async deleteByAdmin(id_flux: string) {
+    const flux = await db.flux.findUnique({
+      where: { id_flux },
+      include: { _count: { select: { articles: true, subscribers: true } } },
+    });
+    if (!flux) throw new HttpException(404, "Flux introuvable");
+    await db.flux.delete({ where: { id_flux } });
+    return { nom: flux.nom, articles: flux._count.articles, abonnes: flux._count.subscribers };
   }
 
   async updateByAdmin(id_flux: string, data: UpdateFluxByAdminInput) {
@@ -550,6 +652,18 @@ export default class FluxService {
       if (data[k] !== undefined) update[k] = data[k] || null;
     }
     if (data.officiel !== undefined) update.officiel = data.officiel;
+    if (data.nom !== undefined) update.nom = data.nom;
+    if (data.url_site !== undefined) update.url_site = data.url_site || null;
+    if (data.is_suggestion !== undefined) update.is_suggestion = data.is_suggestion;
+    if (data.actif !== undefined) update.actif = data.actif;
+    if (data.lien_rss !== undefined && data.lien_rss !== flux.lien_rss) {
+      const autre = await this.fluxRepository.getByLienRss(data.lien_rss);
+      if (autre && autre.id_flux !== id_flux) throw new HttpException(409, `Cette adresse est déjà la source « ${autre.nom} »`);
+      update.lien_rss = data.lien_rss;
+      // Nouvelle adresse : on repart de zéro côté erreurs, la prochaine collecte dira si elle marche
+      update.derniere_erreur = null;
+      update.derniere_erreur_at = null;
+    }
     if (data.categorie_id === null) {
       update.categorie = { disconnect: true };
     } else if (data.categorie_id !== undefined) {

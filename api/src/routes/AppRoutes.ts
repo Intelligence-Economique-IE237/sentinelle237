@@ -12,6 +12,7 @@ import { RechercheAvanceeRoutes } from "./RechercheAvanceeRoutes";
 import { MLRoutes } from "./MLRoutes";
 import { RevueRoutes } from "./RevueRoutes";
 import { CauriRoutes } from "./CauriRoutes";
+import { AnnonceRoutes } from "./AnnonceRoutes";
 import { PushRoutes } from "./PushRoutes";
 import { AdminRoutes } from "./AdminRoutes";
 import { RecoRoutes } from "./RecoRoutes";
@@ -33,6 +34,7 @@ router.use("/recherche-avancee", authMiddleware.verifyToken, RechercheAvanceeRou
 router.use("/ml", authMiddleware.verifyToken, MLRoutes);
 router.use("/revues", authMiddleware.verifyToken, RevueRoutes);
 router.use("/cauri", authMiddleware.verifyToken, CauriRoutes);
+router.use("/annonces", authMiddleware.verifyToken, AnnonceRoutes);
 router.use("/push", authMiddleware.verifyToken, PushRoutes);
 router.use("/admin", authMiddleware.verifyToken, AdminRoutes);
 router.use("/recommandations", authMiddleware.verifyToken, RecoRoutes);

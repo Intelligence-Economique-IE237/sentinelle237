@@ -128,6 +128,31 @@ export default class FluxController {
     }
   }
 
+  async createByAdmin(req: Request, res: Response, next: NextFunction) {
+    try {
+      const adminId = (req as Request & { user?: { id_user: string } }).user!.id_user;
+      res.status(201).json(await this.fluxService.createByAdmin(req.body, adminId));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async refreshByAdmin(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.status(200).json(await this.fluxService.refreshByAdmin(req.params.id as string));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async deleteByAdmin(req: Request, res: Response, next: NextFunction) {
+    try {
+      res.status(200).json(await this.fluxService.deleteByAdmin(req.params.id as string));
+    } catch (err) {
+      next(err);
+    }
+  }
+
   /** Envoi d'un fichier de logo par un admin : stocké tel quel en base (data URL). */
   async uploadLogo(req: Request, res: Response, next: NextFunction) {
     try {
