@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from "react"
 import type React from "react"
-import { Ban, Bookmark, Check, Heart, Lightbulb, MoreHorizontal, Share2 } from "lucide-react"
+import { Ban, Bookmark, Check, Heart, Landmark, Lightbulb, MoreHorizontal, Share2 } from "lucide-react"
 import { MMenu, MMenuContent, MMenuItem, MMenuSeparator, MMenuTrigger } from "@/components/mira/menu"
 import type { ArticleHandlers } from "@/components/app/articles"
 import { RecoBadge } from "@/components/app/articles"
@@ -47,6 +47,31 @@ export function ImageArticle({ src, className, teinteNom }: { src: string | null
       onError={() => setCasse(true)}
       className={cn("object-cover", className)}
     />
+  )
+}
+
+/** « Officiel · COBAC », et « PDF » quand le lien est le document original. */
+export function BadgeOfficiel({ article, surImage }: { article: DisplayArticle; surImage?: boolean }) {
+  if (!article.officiel && !article.document) return null
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      {article.officiel && (
+        <span
+          className={cn(
+            "inline-flex h-5 items-center gap-1 rounded-full px-2 ty-cap font-semibold",
+            surImage ? "bg-white text-[#4b4ba4]" : "bg-pri12 text-pri"
+          )}
+        >
+          <Landmark className="size-3" strokeWidth={2.2} aria-hidden />
+          Officiel{article.organisme ? ` · ${article.organisme}` : ""}
+        </span>
+      )}
+      {article.document && (
+        <span className={cn("inline-flex h-5 items-center rounded-full px-2 ty-cap font-semibold", surImage ? "bg-white/90 text-encre" : "bg-groupe text-encre2")}>
+          PDF
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -102,6 +127,7 @@ export function CarteUne({
         <div className="mt-3 flex items-center gap-2 ty-foot">
           <PastilleSource nom={article.feedName} logo={article.feedLogo} />
           <span className="truncate font-medium">{article.feedName}</span>
+          <BadgeOfficiel article={article} surImage />
           <span className="ml-auto shrink-0 opacity-85">{timeAgo(article.publishedAt)}</span>
         </div>
       </div>
@@ -133,13 +159,18 @@ export function LigneArticle({ article, handlers }: { article: DisplayArticle; h
           <span aria-hidden>·</span>
           <span className="shrink-0">{timeAgo(article.publishedAt)}</span>
           {!article.read && <span className="size-2 shrink-0 rounded-full bg-pri" aria-label="Non lu" role="img" />}
+          <BadgeOfficiel article={article} />
         </div>
         <h3 className="mt-1.5 line-clamp-3 ty-hl lg:ty-t3">
           <button type="button" onClick={() => handlers.onOpen(article)} className="cursor-pointer text-left after:absolute after:inset-0">
             {article.title}
           </button>
         </h3>
-        {article.excerpt && <p className="mt-1.5 hidden line-clamp-2 ty-sub text-encre2 lg:block">{article.excerpt}</p>}
+        {article.scanne ? (
+          <p className="mt-1.5 ty-sub text-encre2">Document scanné : son texte n’est pas lu. Ouvre le texte original.</p>
+        ) : (
+          article.excerpt && <p className="mt-1.5 hidden line-clamp-2 ty-sub text-encre2 lg:block">{article.excerpt}</p>
+        )}
         <div className="relative z-10 mt-2 flex items-center gap-1">
           {article.reco && <RecoBadge reco={article.reco} />}
           {article.reaction === "aime" && <Heart className="size-4 text-pri" fill="currentColor" aria-label="Tu aimes" />}

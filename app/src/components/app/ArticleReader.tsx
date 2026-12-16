@@ -124,7 +124,7 @@ export function ArticleReader({
             )}
             {article.url && (
               <Bouton className="mt-6" onClick={() => window.open(article.url, "_blank", "noopener,noreferrer")}>
-                Lire l’article complet <ExternalLink className="size-[18px]" />
+                {article.document ? "Ouvrir le texte original (PDF)" : "Lire l’article complet"} <ExternalLink className="size-[18px]" />
               </Bouton>
             )}
           </article>

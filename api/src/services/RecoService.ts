@@ -57,7 +57,7 @@ export default class RecoService {
         const [articles, interactions, follows] = await Promise.all([
             db.article.findMany({
                 where: { id_article: { in: ids } },
-                include: { flux: { select: { id_flux: true, nom: true, logo: true, categorie_id: true } } },
+                include: { flux: { select: { id_flux: true, nom: true, logo: true, categorie_id: true, officiel: true, organisme: true } } },
             }),
             this.interactionsOf(userId, ids),
             db.userFlux.findMany({ where: { user_id: userId }, select: { flux_id: true } }),
@@ -174,7 +174,7 @@ export default class RecoService {
         const [articles, interactions] = await Promise.all([
             db.article.findMany({
                 where: { id_article: { in: ids } },
-                include: { flux: { select: { id_flux: true, nom: true, logo: true, categorie_id: true } } },
+                include: { flux: { select: { id_flux: true, nom: true, logo: true, categorie_id: true, officiel: true, organisme: true } } },
             }),
             this.interactionsOf(userId, ids),
         ]);

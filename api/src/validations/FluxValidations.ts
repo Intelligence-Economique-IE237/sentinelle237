@@ -52,6 +52,8 @@ export const updateFluxByAdminSchema = z
     pays: z.string().trim().max(80).nullable().optional(),
     region: z.string().trim().max(80).nullable().optional(),
     ville: z.string().trim().max(80).nullable().optional(),
+    officiel: z.boolean().optional(),
+    organisme: z.string().trim().max(80).nullable().optional(),
   })
   .refine(
     (d) =>
@@ -60,7 +62,9 @@ export const updateFluxByAdminSchema = z
       d.logo !== undefined ||
       d.pays !== undefined ||
       d.region !== undefined ||
-      d.ville !== undefined,
+      d.ville !== undefined ||
+      d.officiel !== undefined ||
+      d.organisme !== undefined,
     { message: "Indique au moins une zone, une catégorie, un logo ou une couverture géographique" }
   );
 export type UpdateFluxByAdminInput = z.infer<typeof updateFluxByAdminSchema>;

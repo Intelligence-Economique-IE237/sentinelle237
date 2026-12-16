@@ -102,6 +102,8 @@ function toDisplay(a: FluxArticle, feedId: string, feedName: string): DisplayArt
     savedForLater: a.favori,
     annotation: a.note ?? null,
     reaction: a.reaction ?? null,
+    document: a.document,
+    scanne: a.scanne,
   }
 }
 
@@ -109,6 +111,8 @@ function fromPourToi(a: PourToiArticle): DisplayArticle {
   return {
     ...toDisplay(a, a.flux_id, a.flux?.nom ?? ""),
     feedLogo: a.flux?.logo ?? null,
+    officiel: a.flux?.officiel,
+    organisme: a.flux?.organisme ?? null,
     reco: a.reco,
   }
 }
@@ -266,11 +270,14 @@ export default function Dashboard() {
   const [localReactions, setLocalReactions] = useState<Record<string, ReactionArticle | null>>({})
 
   const logoById = useMemo(() => new Map(feeds.map((f) => [f.id_flux, f.logo])), [feeds])
+  const officielById = useMemo(() => new Map(feeds.filter((f) => f.officiel).map((f) => [f.id_flux, f.organisme ?? null])), [feeds])
 
   const enrich = useCallback(
     (a: DisplayArticle): DisplayArticle => ({
       ...a,
       feedLogo: a.feedLogo ?? logoById.get(a.feedId) ?? null,
+      officiel: a.officiel ?? officielById.has(a.feedId),
+      organisme: a.organisme ?? officielById.get(a.feedId) ?? null,
       read: localReadOverrides[a.id_article] ?? a.read,
       savedForLater: localFavoris[a.id_article] ?? (favoriIds.has(a.id_article) || a.savedForLater),
       annotation:
@@ -279,7 +286,7 @@ export default function Dashboard() {
           : (favoriNotes[a.id_article] ?? a.annotation),
       reaction: a.id_article in localReactions ? localReactions[a.id_article] : a.reaction,
     }),
-    [localReadOverrides, localFavoris, favoriIds, localAnnotations, favoriNotes, localReactions, logoById]
+    [localReadOverrides, localFavoris, favoriIds, localAnnotations, favoriNotes, localReactions, logoById, officielById]
   )
 
   const todayArticles = useMemo(

@@ -52,6 +52,8 @@ export async function updateFluxAdmin(
     pays?: string | null
     region?: string | null
     ville?: string | null
+    officiel?: boolean
+    organisme?: string | null
   }
 ): Promise<AdminFluxItem> {
   const { data } = await apiClient.patch<{ flux: AdminFluxItem }>(`/flux/admin/${id}`, payload)
