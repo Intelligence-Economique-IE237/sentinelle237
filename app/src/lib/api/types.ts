@@ -329,6 +329,8 @@ export interface GenererRevuePayload {
   flux_ids?: string[]
   /** Période couverte, en jours (1 à 31) */
   jours?: number
+  /** Catégories d'articles ; absent = toutes */
+  categories?: string[]
 }
 
 export interface UpdateMePayload {
