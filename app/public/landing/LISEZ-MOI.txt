@@ -1,0 +1,15 @@
+Images de la landing (page publique de Sentinelle237)
+
+Dépose ici un fichier portant exactement l'un de ces noms. Il remplace l'illustration dessinée en code.
+Si le fichier n'existe pas, la page garde l'illustration : rien ne casse.
+
+hero.png          Hero, à droite. Remplace tout le téléphone (ex. une main qui tient un téléphone).
+                  PNG à fond transparent, environ 960 × 1200.
+ecran-fil.png     Écran affiché dans le téléphone du hero (utilisé seulement sans hero.png).
+                  Capture du fil sur téléphone, 780 × 1688 (390 × 844 en 2×).
+plateforme.jpg    Grande photo de la section « Une seule plateforme ». Paysage, environ 1600 × 720.
+equipe.png        Personne détourée de la section « Conçu à Yaoundé ». PNG transparent, portrait, environ 900 × 1100.
+ecran-cauri.webp  Écran du téléphone de l'appel final (fourni : capture de Cauri IA). 780 × 1688.
+
+Pour changer un nom de fichier ou un format, modifie la constante IMAGES en haut de app/src/pages/Landing.tsx.
+Après ajout d'une image : commit, push, redéploiement de l'app (aucune migration).

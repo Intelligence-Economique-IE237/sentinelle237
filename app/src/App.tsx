@@ -10,6 +10,8 @@ import ResetPassword from './pages/ResetPassword'
 import Account from './pages/Account'
 import Feeds from './pages/Feeds'
 import Dashboard from './pages/Dashboard'
+import Landing from './pages/Landing'
+import { Racine } from './components/Racine'
 import Admin from './pages/Admin'
 import Recherche from './pages/Recherche'
 import UserDashboardView from './components/UserDashboardView'
@@ -24,14 +26,8 @@ function App() {
         <AuthProvider>
           <GuideProvider>
             <Routes>
-                <Route
-                    path="/"
-                    element={
-                        <ProtectedRoute>
-                            <Dashboard />
-                        </ProtectedRoute>
-                    }
-                />
+                <Route path="/" element={<Racine />} />
+                <Route path="/presentation" element={<Landing />} />
                 <Route path="/bienvenue" element={<Bienvenue />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/signup" element={<SignUp />} />
