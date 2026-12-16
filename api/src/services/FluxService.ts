@@ -155,8 +155,37 @@ export default class FluxService {
     }
   }
 
+  /**
+   * Page sans RSS déclaré. Sur un site WordPress, une rubrique (/category/…, /tag/…) a presque toujours
+   * son propre flux, plus fiable que la lecture de la page : on l'essaie d'abord, puis la page,
+   * puis le flux « /feed/ » de la page en dernier recours.
+   */
   private async crawlWebPage(url: string): Promise<CrawlData> {
-    const page = await webPageFeedService.parsePage(url);
+    const fluxRubrique = async () => {
+      const feedUrl = `${url.replace(/[?#].*$/, "").replace(/\/+$/, "")}/feed/`;
+      const parsed = await this.feedParserService.parseFeed(feedUrl);
+      if (!parsed.items?.length) throw new HttpException(422, "Flux vide");
+      return {
+        type: FluxType.rss,
+        lien_rss: feedUrl,
+        nom: parsed.title,
+        url_site: parsed.link ?? null,
+        logo: parsed.image?.url ?? null,
+        items: parsed.items,
+      } satisfies CrawlData;
+    };
+    if (/\/(category|categorie|tag|rubrique|actualites?|communiques?)\//i.test(new URL(url).pathname)) {
+      const r = await fluxRubrique().catch(() => null);
+      if (r) return r;
+    }
+    let page;
+    try {
+      page = await webPageFeedService.parsePage(url);
+    } catch (err) {
+      const r = await fluxRubrique().catch(() => null);
+      if (r) return r;
+      throw err;
+    }
     return {
       type: FluxType.web,
       lien_rss: page.finalUrl,

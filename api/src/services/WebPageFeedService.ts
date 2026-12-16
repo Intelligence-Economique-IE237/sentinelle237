@@ -26,6 +26,8 @@ const NAV_HREF =
   /\/(tag|tags|category|categorie|categories|author|auteur|page|login|user|wp-login|search|recherche|contact|feed|rss)(\/|$|\?)|[?&](page|lang)=|^(mailto|tel|javascript):/i;
 /** Classes d'état ou d'alternance (« views-row-odd », « is-active »…) : ignorées pour reconnaître les blocs répétés */
 const STATE_CLASS = /^(is-|has-|clearfix$)|(^|[-_])(odd|even|first|last|active|current|selected|alt)$/;
+const ANNEXE =
+  "[class*=recent],[class*=related],[class*=popular],[class*=latest],[class*=trending],[id*=recent],[id*=related],[class*=widget_],[class*=wp-widget],[class*=sidebar]";
 const SOCIAL = /(facebook|twitter|x\.com|linkedin|youtube|instagram|whatsapp|t\.me|tiktok)\./i;
 
 const MOIS: Record<string, number> = {
@@ -260,12 +262,15 @@ export class WebPageFeedService {
     const logo = iconHref ? this.abs(iconHref, base) : null;
 
     const fromJsonLd = this.fromJsonLd($, base);
+    const liensPage = $("a[href]").length;
 
     // On retire tout ce qui n'est pas du contenu
     $(
       "script,style,noscript,template,svg,iframe,form,nav,aside,[role=navigation],[role=banner],[role=contentinfo]," +
         "[class*=breadcrumb],[class*=pagination],[class*=pager],[id*=menu],[class*=navbar],[class*=share],[class*=social]," +
-        "[class*=cookie],[class*=sidebar],[id*=sidebar],[class*=widget]"
+        "[class*=cookie],[class*=sidebar],[id*=sidebar]," +
+        // Widgets de barre latérale, mais pas ceux d'Elementor, Jet ou des blocs WordPress : ils portent le contenu
+        "[class*=widget]:not([class*=elementor]):not([class*=jet-]):not([class*=wp-block]):not([class*=e-loop])"
     ).remove();
     // En-têtes / pieds / menus de la page — mais pas l'en-tête d'un article (« entry-header », « card-header »…)
     $("header,footer,[class*=header],[id*=header],[class*=footer],[id*=footer],[class*=menu]").each((_, el) => {
@@ -275,14 +280,37 @@ export class WebPageFeedService {
       }
     });
 
-    const items = fromJsonLd.length >= 3 ? fromJsonLd : this.fromRepeatedBlocks($, base, origin);
+    let items = fromJsonLd.length >= 3 ? fromJsonLd : this.fromRepeatedBlocks($, base, origin);
+    // Dernier recours : une page qui liste des documents (PDF, téléchargements) sans structure d'articles
+    if (items.length === 0) items = this.fromDocumentLinks($, base, origin);
     if (items.length === 0) {
+      const liens = liensPage;
       throw new HttpException(
         422,
-        "Aucun article détecté sur cette page. Indique plutôt l'adresse de la page « Actualités » ou « Communiqués » du site."
+        `Aucun article détecté sur cette page (${liens} lien${liens > 1 ? "s" : ""} lu${liens > 1 ? "s" : ""}, aucun ne ressemble à un article ou à un document). ` +
+          "Indique plutôt l'adresse de la page « Actualités » ou « Communiqués » du site."
       );
     }
     return { title: siteName, link: origin.origin, image: logo ? { url: logo } : undefined, items: items.slice(0, MAX_ITEMS) };
+  }
+
+  /** Tous les liens vers des documents de la page (PDF, téléchargements), hors menus et listes annexes. */
+  private fromDocumentLinks($: cheerio.CheerioAPI, base: URL, origin: URL): ParsedFeed["items"] {
+    const o = origin.hostname.replace(/^www\./, "");
+    const out: ParsedFeed["items"] = [];
+    $("a[href]").each((_, a) => {
+      const link = this.abs($(a).attr("href") ?? "", base);
+      if (!link || $(a).closest(ANNEXE).length) return;
+      const h = new URL(link).hostname.replace(/^www\./, "");
+      if (!(h === o || h.endsWith(`.${o}`) || o.endsWith(`.${h}`))) return;
+      if (!estDocument(link) && !/\/(download|telechargement|wp-content\/uploads)\//i.test(link)) return;
+      const title = this.titreDocument($, a, link);
+      if (title.length < 8) return;
+      const ligne = texteEspace($(a).closest("li,tr,p,div").get(0));
+      const date = parseDateFr(ligne) ?? dateDansNom(link);
+      out.push({ title: title.slice(0, 300), link, isoDate: date?.toISOString(), document: estDocument(link) || undefined });
+    });
+    return this.dedupe(out);
   }
 
   private abs(href: string, base: URL): string | null {
@@ -358,6 +386,8 @@ export class WebPageFeedService {
       const link = this.abs(href, base);
       if (!link || NAV_HREF.test(href) || SOCIAL.test(link) || !sameSite(link)) return;
       if (link.replace(/\/$/, "") === origin.toString().replace(/\/$/, "")) return;
+      // Listes annexes (« derniers articles », « populaires », « à lire aussi ») : pas le contenu de la page
+      if ($(a).closest(ANNEXE).length) return;
       // Lien vers un document (PDF) : « Télécharger » ne dit rien, on prend le texte autour ou le nom du fichier
       const text = estDocument(link) ? this.titreDocument($, a, link) : this.titleFor($, a);
       if (text.length < MIN_TITLE || NAV_TEXT.test(text)) return;
@@ -468,7 +498,7 @@ export class WebPageFeedService {
       title: title.slice(0, 300),
       link,
       contentSnippet: description?.slice(0, 400),
-      isoDate: (date ?? (document ? dateDansNom(link) : null))?.toISOString(),
+      isoDate: (date ?? (document ? (parseDateFr(title) ?? dateDansNom(link)) : null))?.toISOString(),
       enclosure: image ? { url: image } : undefined,
       ...(document ? { document: true } : {}),
     };
