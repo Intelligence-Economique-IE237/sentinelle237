@@ -41,9 +41,10 @@ export default class UserService {
 
         const { users, total } = await this.userRepository.getAll({ skip, take: limit, where });
 
+        // Photos réduites à 96 px pour la liste de l'admin (≈ 3 Ko chacune au lieu de 20 Ko)
+        const vignettes = await Promise.all(users.map((u) => this.vignette(u.id_user, u.avatar)));
         return {
-            // Sans les photos (data URL) : la liste de l'admin reste légère
-            users: users.map((u) => ({ ...this.sanitize(u), avatar: u.avatar ? true : null })),
+            users: users.map((u, i) => ({ ...this.sanitize(u), avatar: vignettes[i] })),
             pagination: {
                 total,
                 page,
@@ -125,6 +126,26 @@ export default class UserService {
      * Photo de profil : recadrée au carré, 384 × 384 px, WebP qualité 80 (≈ 15 à 30 Ko).
      * Les métadonnées (EXIF, localisation) ne sont pas recopiées ; l'orientation est appliquée.
      */
+    /** Vignettes de photo de profil, gardées en mémoire (clé : utilisateur + taille de la photo). */
+    private static vignettes = new Map<string, string>();
+
+    private async vignette(id_user: string, avatar: string | null): Promise<string | null> {
+        if (!avatar?.startsWith("data:image/")) return null;
+        const cle = `${id_user}:${avatar.length}:${avatar.slice(-24)}`;
+        const connue = UserService.vignettes.get(cle);
+        if (connue) return connue;
+        try {
+            const buf = Buffer.from(avatar.slice(avatar.indexOf(",") + 1), "base64");
+            const petite = await sharp(buf).resize(96, 96, { fit: "cover" }).webp({ quality: 78 }).toBuffer();
+            const url = `data:image/webp;base64,${petite.toString("base64")}`;
+            if (UserService.vignettes.size > 2000) UserService.vignettes.clear();
+            UserService.vignettes.set(cle, url);
+            return url;
+        } catch {
+            return null;
+        }
+    }
+
     async setAvatar(id_user: string, buffer: Buffer) {
         await this.getById(id_user);
         let webp: Buffer;

@@ -20,10 +20,10 @@ type ArticleRevue = {
 };
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const dateLongue = (d: Date) => `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}`;
+export const dateLongue = (d: Date) => `${d.getDate()} ${MOIS[d.getMonth()]} ${d.getFullYear()}`;
 
 /** Polices standard du PDF : on remplace les caractères hors de leur alphabet (WinAnsi). */
-function winAnsi(s: string) {
+export function winAnsi(s: string) {
     return s
         .replace(/[‘’ʼ]/g, "'")
         .replace(/[“”]/g, '"')
@@ -34,7 +34,7 @@ function winAnsi(s: string) {
         .trim();
 }
 
-function couper(texte: string, font: PDFFont, taille: number, largeur: number): string[] {
+export function couper(texte: string, font: PDFFont, taille: number, largeur: number): string[] {
     const lignes: string[] = [];
     let ligne = "";
     for (const mot of texte.split(/\s+/).filter(Boolean)) {
@@ -57,8 +57,8 @@ function couper(texte: string, font: PDFFont, taille: number, largeur: number): 
     return lignes;
 }
 
-const echapperXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const texteSimple = (s: string | null) => (s ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+export const echapperXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const texteSimple = (s: string | null) => (s ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 export class RevueDePresseService {
     /* ------------------------------ Modèles ------------------------------ */
@@ -108,13 +108,13 @@ export class RevueDePresseService {
         ]);
     }
 
-    private async assertOwnsTemplate(userId: string, id_modele: string) {
+    async assertOwnsTemplate(userId: string, id_modele: string) {
         const modele = await db.modelePdf.findUnique({ where: { id_modele } });
         if (!modele || modele.user_id !== userId) throw new HttpException(404, "Modèle introuvable");
         return modele;
     }
 
-    private async octetsModele(modele: { contenu: Uint8Array | null; chemin_fichier: string | null }): Promise<Buffer> {
+    async octetsModele(modele: { contenu: Uint8Array | null; chemin_fichier: string | null }): Promise<Buffer> {
         if (modele.contenu) return Buffer.from(modele.contenu);
         if (modele.chemin_fichier) {
             const b = await fs.readFile(modele.chemin_fichier).catch(() => null);

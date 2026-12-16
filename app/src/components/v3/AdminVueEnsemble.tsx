@@ -3,10 +3,12 @@
  * par jour, flux à surveiller, derniers inscrits ; à droite, la recommandation.
  */
 import { useEffect, useMemo, useState } from "react"
+import { getEtatCauriAdmin, type EtatCauriAdmin } from "@/lib/api/cauri"
 import { ameliorerMedias, etatMedias, getAdminStats, getUsers, type AdminStats, type EtatMedias } from "@/lib/api/admin"
 import { getRecoStats, type RecoStats } from "@/lib/api/reco"
 import type { AdminUser } from "@/lib/api/types"
 import { cn } from "@/lib/utils"
+import { Avatar } from "./Avatar"
 
 type Periode = 7 | 14 | 30
 const nf = (n: number) => n.toLocaleString("fr-FR")
@@ -25,6 +27,7 @@ export function AdminVueEnsemble({ onVoirFlux }: { onVoirFlux: () => void }) {
   const [periode, setPeriode] = useState<Periode>(30)
   const [maintenant] = useState(() => Date.now())
   const [medias, setMedias] = useState<EtatMedias>(null)
+  const [cauri, setCauri] = useState<EtatCauriAdmin | null>(null)
 
   // Suivi du rattrapage des images tant qu'il tourne
   useEffect(() => {
@@ -37,6 +40,7 @@ export function AdminVueEnsemble({ onVoirFlux }: { onVoirFlux: () => void }) {
     let annule = false
     getAdminStats().then((s) => !annule && setStats(s)).catch(() => undefined)
     getRecoStats(30).then((r) => !annule && setReco(r)).catch(() => undefined)
+    getEtatCauriAdmin().then((c) => !annule && setCauri(c)).catch(() => undefined)
     getUsers({ page: 1, limit: 100 })
       .then((r) => !annule && setInscrits([...r.users].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6)))
       .catch(() => !annule && setInscrits([]))
@@ -184,8 +188,13 @@ export function AdminVueEnsemble({ onVoirFlux }: { onVoirFlux: () => void }) {
                 {(inscrits ?? []).map((u) => (
                   <tr key={u.id_user} className="ty-sub">
                     <td className="border-b border-ligne py-3 pr-4">
-                      <span className="block font-medium">{u.pseudo}</span>
-                      <span className="block ty-cap font-normal text-encre2">{u.mail}</span>
+                      <span className="flex items-center gap-3">
+                        <Avatar user={u} taille={36} />
+                        <span className="min-w-0">
+                          <span className="block font-medium">{u.pseudo}</span>
+                          <span className="block ty-cap font-normal text-encre2">{u.mail}</span>
+                        </span>
+                      </span>
                     </td>
                     <td className="border-b border-ligne py-3 pr-4 text-encre2">{[u.ville, u.pays].filter(Boolean).join(" · ") || "—"}</td>
                     <td className="border-b border-ligne py-3 pr-4 text-encre2 tabular-nums">
@@ -273,7 +282,36 @@ export function AdminVueEnsemble({ onVoirFlux }: { onVoirFlux: () => void }) {
         )}
 
         <h2 className="mt-8 ty-t3">Cauri IA</h2>
-        <p className="mt-1 ty-sub text-encre2">En préparation : le modèle sera installé sur le serveur (CPU, 16 cœurs).</p>
+        {!cauri ? (
+          <p className="mt-1 ty-sub text-encre2">État indisponible.</p>
+        ) : (
+          <dl className="mt-2 space-y-2 ty-sub">
+            <div className="flex justify-between gap-3">
+              <dt className="text-encre2">Service Ollama</dt>
+              <dd className={cn("font-medium", cauri.ollama.joignable ? "text-encre" : "text-err")}>
+                {cauri.ollama.joignable ? `En ligne${cauri.ollama.version ? ` · ${cauri.ollama.version}` : ""}` : "Injoignable"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-encre2">{cauri.ollama.modele}</dt>
+              <dd className={cn("font-medium", cauri.ollama.modeleInstalle ? "text-encre" : "text-err")}>
+                {cauri.ollama.modeleInstalle ? (cauri.ollama.charge ? "En mémoire" : "Installé") : "Non installé"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-encre2">File</dt>
+              <dd className="font-medium tabular-nums">
+                {cauri.enCours} en cours · {cauri.enAttente} en attente
+              </dd>
+            </div>
+            {cauri.dureeMoyenneS != null && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-encre2">Durée moyenne</dt>
+                <dd className="font-medium tabular-nums">{Math.round(cauri.dureeMoyenneS / 6) / 10} min</dd>
+              </div>
+            )}
+          </dl>
+        )}
       </aside>
     </div>
   )
