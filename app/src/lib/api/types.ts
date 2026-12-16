@@ -13,6 +13,9 @@ export interface User {
   avatar?: string | null
   fonction?: string | null
   organisation?: string | null
+  /** Typographie des revues et notes */
+  police_titres?: string | null
+  police_texte?: string | null
   totp_enabled: boolean
   /** Parcours d'accueil terminé (null = à faire) */
   onboarding_termine_at?: string | null
@@ -347,6 +350,8 @@ export interface UpdateMePayload {
   ville?: string
   fonction?: string | null
   organisation?: string | null
+  police_titres?: string
+  police_texte?: string
   currentPassword?: string
   newPassword?: string
 }

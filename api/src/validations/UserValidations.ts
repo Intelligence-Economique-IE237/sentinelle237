@@ -80,6 +80,9 @@ export const updateProfileSchema = z
         ville: z.string().min(1).optional(),
         fonction: z.string().trim().max(80).nullable().optional(),
         organisation: z.string().trim().max(120).nullable().optional(),
+        // Typographie des revues et notes (clés de services/modeles/polices.ts)
+        police_titres: z.enum(["tangerine", "eb-garamond", "outfit", "source-sans-3"]).optional(),
+        police_texte: z.enum(["eb-garamond", "outfit", "source-sans-3"]).optional(),
         currentPassword: z.string().min(1).optional(),
         newPassword: passwordSchema.optional(),
     })

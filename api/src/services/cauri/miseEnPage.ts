@@ -4,10 +4,11 @@
  * (en-tête, pied de page, logo, styles), jamais son contenu d'exemple.
  * Sans modèle : PDF sur page A4 blanche.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import JSZip from "jszip";
 import { dessinerPapier, docxAvecCorps, papierPdf } from "../modeles/papierEnTete";
-import { couper, dateLongue, echapperXml, winAnsi } from "../RevueDePresseService";
+import { couper, dateLongue, echapperXml } from "../RevueDePresseService";
+import { POLICES, TYPO_DEFAUT, policesPdf, rFonts, texteImprimable, type Typographie } from "../modeles/polices";
 import type { ReponseCauri } from "./structures";
 
 export type SourceNote = { n: number; titre: string; source: string; lien: string; date: Date };
@@ -16,13 +17,15 @@ type Entete = { titre: string; libelle: string; periode: string };
 
 /* --------------------------------- PDF --------------------------------- */
 
-export async function notePdf(modele: Buffer | null, entete: Entete, note: ReponseCauri, sources: SourceNote[]): Promise<Buffer> {
+export async function notePdf(modele: Buffer | null, entete: Entete, note: ReponseCauri, sources: SourceNote[], typo: Typographie = TYPO_DEFAUT): Promise<Buffer> {
     const doc = await PDFDocument.create();
     const papier = await papierPdf(doc, modele);
     const W = papier.largeur;
     const H = papier.hauteur;
-    const font = await doc.embedFont(StandardFonts.Helvetica);
-    const gras = await doc.embedFont(StandardFonts.HelveticaBold);
+    const pol = await policesPdf(doc, typo);
+    const font = pol.texte;
+    const gras = pol.texteGras;
+    const k = pol.echelleTitre;
     const encre = rgb(0.08, 0.08, 0.11);
     const gris = rgb(0.31, 0.31, 0.33);
     const indigo = rgb(0.29, 0.29, 0.64);
@@ -40,7 +43,7 @@ export async function notePdf(modele: Buffer | null, entete: Entete, note: Repon
         y = haut;
     };
     const ecrire = (texte: string, f: PDFFont, taille: number, couleur = encre, interligne = 1.4, retrait = 0) => {
-        for (const l of couper(winAnsi(texte), f, taille, largeur - retrait)) {
+        for (const l of couper(texteImprimable(texte), f, taille, largeur - retrait)) {
             if (y - taille < bas) nouvellePage();
             page.drawText(l, { x: marge + retrait, y: y - taille, size: taille, font: f, color: couleur });
             y -= taille * interligne;
@@ -50,7 +53,7 @@ export async function notePdf(modele: Buffer | null, entete: Entete, note: Repon
     nouvellePage();
     ecrire(entete.libelle.toUpperCase(), gras, 9, indigo);
     y -= 2;
-    ecrire(entete.titre, gras, 19, encre, 1.25);
+    ecrire(entete.titre, pol.titre, 21 * k, encre, 1.15);
     y -= 2;
     ecrire(`${dateLongue(new Date())} - ${entete.periode}`, font, 10, gris);
     y -= 12;
@@ -61,7 +64,7 @@ export async function notePdf(modele: Buffer | null, entete: Entete, note: Repon
     for (const r of note.rubriques) {
         if (y - 70 < bas) nouvellePage();
         y -= 6;
-        ecrire(r.titre, gras, 13, indigo, 1.3);
+        ecrire(r.titre, pol.titre, 14 * k, indigo, 1.15);
         y -= 2;
         for (const p of r.paragraphes) {
             ecrire(p, font, 10.5, encre, 1.45);
@@ -79,7 +82,7 @@ export async function notePdf(modele: Buffer | null, entete: Entete, note: Repon
     if (sources.length) {
         if (y - 60 < bas) nouvellePage();
         y -= 8;
-        ecrire("Sources", gras, 11, indigo);
+        ecrire("Sources", pol.titre, 12 * k, indigo, 1.15);
         for (const s of sources) ecrire(`[${s.n}] ${s.source} - ${s.titre} (${dateLongue(s.date)}) ${s.lien}`, font, 8, gris, 1.35);
     }
     y -= 10;
@@ -90,7 +93,7 @@ export async function notePdf(modele: Buffer | null, entete: Entete, note: Repon
 
 /* --------------------------------- Word -------------------------------- */
 
-export async function noteDocx(modele: Buffer, entete: Entete, note: ReponseCauri, sources: SourceNote[]): Promise<Buffer> {
+export async function noteDocx(modele: Buffer, entete: Entete, note: ReponseCauri, sources: SourceNote[], typo: Typographie = TYPO_DEFAUT): Promise<Buffer> {
     const zip = await JSZip.loadAsync(modele);
     const styles = (await zip.file("word/styles.xml")?.async("string")) ?? "";
     const styleId = (nom: string) => {
@@ -103,8 +106,9 @@ export async function noteDocx(modele: Buffer, entete: Entete, note: ReponseCaur
     const h2 = styleId("heading 2") ?? styleId("heading 1");
     const puce = styleId("List Bullet") ?? styleId("List Paragraph");
 
-    const run = (t: string, o: { gras?: boolean; taille?: number; couleur?: string } = {}) =>
-        `<w:r><w:rPr>${o.gras ? "<w:b/>" : ""}${o.couleur ? `<w:color w:val="${o.couleur}"/>` : ""}${o.taille ? `<w:sz w:val="${o.taille * 2}"/>` : ""}</w:rPr><w:t xml:space="preserve">${echapperXml(t)}</w:t></w:r>`;
+    const kT = POLICES[typo.titres].echelleTitre;
+    const run = (t: string, o: { gras?: boolean; taille?: number; couleur?: string; titre?: boolean } = {}) =>
+        `<w:r><w:rPr>${rFonts(o.titre ? typo.titres : typo.texte)}${o.gras ? "<w:b/>" : ""}${o.couleur ? `<w:color w:val="${o.couleur}"/>` : ""}${o.taille ? `<w:sz w:val="${o.taille * 2}"/>` : ""}</w:rPr><w:t xml:space="preserve">${echapperXml(t)}</w:t></w:r>`;
     const para = (contenu: string, style?: string | null, apres = 120, retrait = 0) =>
         `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ""}<w:spacing w:after="${apres}"/>${retrait ? `<w:ind w:left="${retrait}" w:hanging="240"/>` : ""}</w:pPr>${contenu}</w:p>`;
     const corpsRubrique = (r: ReponseCauri["rubriques"][number]) =>
@@ -114,20 +118,20 @@ export async function noteDocx(modele: Buffer, entete: Entete, note: ReponseCaur
     const now = new Date();
     let corps = "";
     corps += para(run(entete.libelle.toUpperCase(), { gras: true, taille: 9, couleur: "4B4BA4" }), null, 40);
-    corps += para(run(entete.titre, h1 ? {} : { gras: true, taille: 18 }), h1, 80);
+    corps += para(run(entete.titre, { titre: true, gras: true, taille: Math.round(21 * kT) }), h1, 80);
     corps += para(run(`${dateLongue(now)} · ${entete.periode}`, { couleur: "505055", taille: 10 }), null, 240);
     if (note.resume) corps += para(run(note.resume), null, 200);
     for (const r of note.rubriques) {
-        corps += para(run(r.titre, h2 ? {} : { gras: true, taille: 13, couleur: "4B4BA4" }), h2, 120);
+        corps += para(run(r.titre, { titre: true, gras: true, taille: Math.round(14 * kT), couleur: "4B4BA4" }), h2, 120);
         corps += corpsRubrique(r);
     }
     if (sources.length) {
-        corps += para(run("Sources", h2 ? {} : { gras: true, taille: 12, couleur: "4B4BA4" }), h2, 80);
+        corps += para(run("Sources", { titre: true, gras: true, taille: Math.round(12 * kT), couleur: "4B4BA4" }), h2, 80);
         for (const s of sources) {
             corps += para(run(`[${s.n}] ${s.source} — ${s.titre} (${dateLongue(s.date)}) ${s.lien}`, { taille: 8, couleur: "505055" }), null, 40);
         }
     }
     corps += para(run("Note rédigée par Cauri IA à partir des articles cités. À relire avant diffusion.", { taille: 7, couleur: "737377" }), null, 0);
 
-    return docxAvecCorps(modele, corps, { titre: entete.titre, date: dateLongue(now) });
+    return docxAvecCorps(modele, corps, { titre: entete.titre, date: dateLongue(now) }, typo);
 }

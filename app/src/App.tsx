@@ -3,6 +3,7 @@ import Login from './pages/Login'
 import Bienvenue from './pages/Bienvenue'
 import Profil from './pages/Profil'
 import Cauri from './pages/Cauri'
+import Aide from './pages/Aide'
 import SignUp from './pages/SignUp'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
@@ -36,6 +37,14 @@ function App() {
                 <Route path="/signup" element={<SignUp />} />
                 <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
+                <Route
+                    path="/aide"
+                    element={
+                        <ProtectedRoute>
+                            <Aide />
+                        </ProtectedRoute>
+                    }
+                />
                 <Route
                     path="/cauri"
                     element={

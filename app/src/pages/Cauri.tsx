@@ -5,6 +5,7 @@ import { AlertCircle, Download, FileText, RotateCcw, Sparkles, Trash2, Upload, X
 import { MainLayout } from "@/components/app/MainLayout"
 import { Bouton, Champ, Message, Selecteur, Spinner } from "@/components/v3/ui"
 import { messageErreur } from "@/components/v3/erreurs"
+import { Typographie } from "@/components/v3/Typographie"
 import { toast } from "@/components/mira/toast-manager"
 import { useCachedFetch } from "@/hooks/useCachedFetch"
 import { getDossiers } from "@/lib/api/dossiers"
@@ -466,6 +467,8 @@ export default function Cauri() {
             </ul>
           </section>
         )}
+
+        <Typographie />
 
         <section ref={modelesRef} className="mt-8 scroll-mt-6" aria-labelledby="titre-modeles">
           <div className="flex items-center">

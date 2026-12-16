@@ -12,12 +12,12 @@ export type TourStep = {
   radius?: number
 }
 
-/** Téléphone et tablette : 7 étapes. */
+/** Téléphone et tablette : 8 étapes. */
 export const TOUR_MOBILE: TourStep[] = [
   {
     id: "bienvenue",
     title: "Bienvenue, {prenom}",
-    body: "Sentinelle237 surveille pour toi la presse de ta zone. Faisons le tour en 7 étapes, moins d’une minute.",
+    body: "Sentinelle237 surveille pour toi la presse et les textes officiels de ta zone. Faisons le tour en 8 étapes, à peine une minute.",
   },
   {
     id: "sources",
@@ -37,8 +37,8 @@ export const TOUR_MOBILE: TourStep[] = [
     id: "carte",
     target: "carte-une",
     radius: 28,
-    title: "Pourquoi cet article ?",
-    body: "Dans la liste, le badge « Pour toi » explique pourquoi un article t’est proposé. Le marque-page le met de côté pour plus tard.",
+    title: "Ce que disent les badges",
+    body: "« Pour toi » explique pourquoi l’article t’est proposé. « Officiel » signale un texte de la BEAC, de la COBAC ou d’un ministère, et « PDF » ouvre le document original.",
   },
   {
     id: "defilement",
@@ -52,23 +52,30 @@ export const TOUR_MOBILE: TourStep[] = [
     target: "tab-cauri",
     radius: 16,
     title: "Cauri IA",
-    body: "Tes revues de presse et bientôt tes notes de synthèse, de veille, d’alerte et de profil, rédigées selon tes modèles.",
+    body: "Revues de presse et notes de synthèse, de veille et d’alerte, par catégories, dans ton modèle. Chaque document se télécharge en Word et en PDF, dans la typographie de ton choix.",
   },
   {
     id: "ajout",
     target: "add-flux",
     radius: 999,
     title: "Ajoute tes sources",
-    body: "Le bouton + ouvre le catalogue et accepte n’importe quel flux RSS. Tu peux relancer cette visite depuis Profil › Aide.",
+    body: "Le bouton + ouvre le catalogue. Il accepte aussi un flux RSS ou la page de communiqués d’un site qui n’en a pas.",
+  },
+  {
+    id: "aide",
+    target: "tab-profil",
+    radius: 16,
+    title: "Aide et support",
+    body: "Dans Profil › Aide et support : les questions fréquentes, une conversation avec l’équipe et cette visite à relancer quand tu veux.",
   },
 ]
 
-/** Ordinateur : 6 étapes. */
+/** Ordinateur : 7 étapes. */
 export const TOUR_BUREAU: TourStep[] = [
   {
     id: "bienvenue",
     title: "Bienvenue, {prenom}",
-    body: "Sentinelle237 surveille pour toi la presse de ta zone. Voici l’essentiel en 6 étapes.",
+    body: "Sentinelle237 surveille pour toi la presse et les textes officiels de ta zone. Voici l’essentiel en 7 étapes.",
   },
   {
     id: "navigation",
@@ -88,21 +95,28 @@ export const TOUR_BUREAU: TourStep[] = [
     id: "une",
     target: "une-bureau",
     radius: 26,
-    title: "Pourquoi cet article ?",
-    body: "Dans la liste, chaque article du fil « Pour toi » porte un badge qui explique sa présence. Tes réactions affinent le classement.",
+    title: "Ce que disent les badges",
+    body: "« Pour toi » explique pourquoi un article t’est proposé. « Officiel » signale un texte d’une autorité, et « PDF » ouvre le document original.",
   },
   {
     id: "cauri",
     target: "nav-cauri",
     radius: 12,
     title: "Cauri IA",
-    body: "Tes revues de presse et bientôt tes notes de synthèse, de veille, d’alerte et de profil, selon les modèles chargés dans tes préférences.",
+    body: "Revues de presse et notes de synthèse, de veille et d’alerte, par catégories, dans ton modèle. Chaque document se télécharge en Word et en PDF, dans la typographie de ton choix.",
+  },
+  {
+    id: "aide",
+    target: "nav-aide",
+    radius: 12,
+    title: "Aide et support",
+    body: "Les questions fréquentes et une conversation avec l’équipe : tu reçois une notification à chaque réponse.",
   },
   {
     id: "selection",
     target: "colonne-droite",
     radius: 16,
     title: "Ta sélection",
-    body: "Des articles choisis pour toi, les sujets de la semaine et des sources à suivre. Tu peux relancer cette visite depuis Aide.",
+    body: "Des articles choisis pour toi, les sujets de la semaine et des sources à suivre. Tu peux relancer cette visite depuis Aide et support.",
   },
 ]

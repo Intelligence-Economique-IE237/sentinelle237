@@ -13,6 +13,7 @@
  */
 import { PDFDocument, type PDFEmbeddedPage, type PDFImage, type PDFPage } from "pdf-lib";
 import JSZip from "jszip";
+import { embarquerPolicesDocx, type Typographie } from "./polices";
 
 /* --------------------------------- PDF --------------------------------- */
 
@@ -216,7 +217,7 @@ export function dessinerPapier(page: PDFPage, papier: PapierPdf) {
  * - la mise en page finale (sectPr), qui relie les en-têtes et pieds de page.
  * Les repères {{titre}} et {{date}} des en-têtes et pieds de page sont remplis.
  */
-export async function docxAvecCorps(modele: Buffer, corps: string, reperes: { titre: string; date: string }): Promise<Buffer> {
+export async function docxAvecCorps(modele: Buffer, corps: string, reperes: { titre: string; date: string }, typo?: Typographie): Promise<Buffer> {
     const zip = await JSZip.loadAsync(modele);
     const docXml = await zip.file("word/document.xml")!.async("string");
     const debutBody = docXml.indexOf(">", docXml.indexOf("<w:body")) + 1;
@@ -262,6 +263,7 @@ export async function docxAvecCorps(modele: Buffer, corps: string, reperes: { ti
                 .replace(/\{\{contenu\}\}/g, "")
         );
     }
+    if (typo) await embarquerPolicesDocx(zip, typo);
     return Buffer.from(await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
 }
 

@@ -1,7 +1,8 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import JSZip from "jszip";
 import { bandesPng, dessinerPapier, docxAvecCorps, papierPdf } from "./modeles/papierEnTete";
 import { docxVersPdf, docxVierge } from "./modeles/formats";
+import { POLICES, policesPdf, rFonts, texteImprimable, typographie, type Typographie } from "./modeles/polices";
 import { LIBELLES_CATEGORIES, filtreCategories, sansDoublons, type Categorie } from "./modeles/categories";
 import fs from "fs/promises";
 import { db } from "../config/db";
@@ -178,7 +179,8 @@ export class RevueDePresseService {
         const octets = await this.octetsModele(modele);
         const format: TypeDocument = modele.type === "docx" ? "docx" : "pdf";
         const titre = params.titre.trim().slice(0, 160);
-        const { docx, pdf } = await this.deuxFormats(octets, format, titre, articles, jours, params.categories);
+        const u = await db.user.findUnique({ where: { id_user: userId }, select: { police_titres: true, police_texte: true } });
+        const { docx, pdf } = await this.deuxFormats(octets, format, titre, articles, jours, params.categories, typographie(u));
         const contenu = format === "docx" ? docx : pdf;
 
         return db.revueDePresse.create({
@@ -201,14 +203,14 @@ export class RevueDePresseService {
      * Word et PDF. Modèle Word : PDF converti du Word (LibreOffice), sinon PDF simple.
      * Modèle PDF : Word vierge avec l'en-tête et le pied du modèle en image.
      */
-    private async deuxFormats(octets: Buffer, format: TypeDocument, titre: string, articles: ArticleRevue[], jours: number, categories?: Categorie[]) {
+    private async deuxFormats(octets: Buffer, format: TypeDocument, titre: string, articles: ArticleRevue[], jours: number, categories: Categorie[] | undefined, typo: Typographie) {
         if (format === "docx") {
-            const docx = await this.genererDocx(octets, titre, articles, jours, categories);
-            const pdf = (await docxVersPdf(docx)) ?? (await this.genererPdf(null, titre, articles, jours, categories));
+            const docx = await this.genererDocx(octets, titre, articles, jours, categories, typo);
+            const pdf = (await docxVersPdf(docx)) ?? (await this.genererPdf(null, titre, articles, jours, categories, typo));
             return { docx, pdf };
         }
-        const pdf = await this.genererPdf(octets, titre, articles, jours, categories);
-        const docx = await this.genererDocx(await docxVierge(await bandesPng(octets)), titre, articles, jours, categories);
+        const pdf = await this.genererPdf(octets, titre, articles, jours, categories, typo);
+        const docx = await this.genererDocx(await docxVierge(await bandesPng(octets)), titre, articles, jours, categories, typo);
         return { docx, pdf };
     }
 
@@ -227,12 +229,14 @@ export class RevueDePresseService {
      * PDF : seule la revue est écrite. Du modèle, on ne reprend que l'en-tête et le pied de page
      * (leur dessin seulement : ni liens, ni actions, ni formulaires), jamais son contenu d'exemple.
      */
-    private async genererPdf(modele: Buffer | null, titre: string, articles: ArticleRevue[], jours: number, categories?: Categorie[]): Promise<Buffer> {
+    private async genererPdf(modele: Buffer | null, titre: string, articles: ArticleRevue[], jours: number, categories: Categorie[] | undefined, typo: Typographie): Promise<Buffer> {
         const doc = await PDFDocument.create();
         const papier = await papierPdf(doc, modele);
         const W = papier.largeur;
-        const font = await doc.embedFont(StandardFonts.Helvetica);
-        const gras = await doc.embedFont(StandardFonts.HelveticaBold);
+        const pol = await policesPdf(doc, typo);
+        const font = pol.texte;
+        const gras = pol.texteGras;
+        const k = pol.echelleTitre;
         const encre = rgb(0.08, 0.08, 0.11);
         const gris = rgb(0.31, 0.31, 0.33);
         const indigo = rgb(0.29, 0.29, 0.64);
@@ -248,7 +252,7 @@ export class RevueDePresseService {
             y = papier.haut;
         };
         const ecrire = (texte: string, f: PDFFont, taille: number, couleur = encre, interligne = 1.35) => {
-            for (const l of couper(winAnsi(texte), f, taille, largeur)) {
+            for (const l of couper(texteImprimable(texte), f, taille, largeur)) {
                 if (y - taille < papier.bas) nouvellePage();
                 page.drawText(l, { x: marge, y: y - taille, size: taille, font: f, color: couleur });
                 y -= taille * interligne;
@@ -256,7 +260,7 @@ export class RevueDePresseService {
         };
 
         nouvellePage();
-        ecrire(titre, gras, 20, encre, 1.25);
+        ecrire(titre, pol.titre, 22 * k, encre, 1.15);
         y -= 4;
         ecrire(`${dateLongue(new Date())} - ${articles.length} articles des ${jours} derniers jours`, font, 10, gris);
         y -= 14;
@@ -264,7 +268,7 @@ export class RevueDePresseService {
         for (const [rubrique, liste] of this.grouper(articles, categories)) {
             if (y - 60 < papier.bas) nouvellePage();
             y -= 6;
-            ecrire(rubrique.toUpperCase(), gras, 10, indigo);
+            ecrire(rubrique, pol.titre, 15 * k, indigo, 1.15);
             y -= 4;
             for (const a of liste) {
                 if (y - 50 < papier.bas) nouvellePage();
@@ -282,7 +286,7 @@ export class RevueDePresseService {
      * Word : seule la revue est écrite. Du modèle, on garde les en-têtes et pieds de page, les styles,
      * la mise en page et un éventuel logo en tête ; son contenu d'exemple est retiré.
      */
-    private async genererDocx(modele: Buffer, titre: string, articles: ArticleRevue[], jours: number, categories?: Categorie[]): Promise<Buffer> {
+    private async genererDocx(modele: Buffer, titre: string, articles: ArticleRevue[], jours: number, categories: Categorie[] | undefined, typo: Typographie): Promise<Buffer> {
         const zip = await JSZip.loadAsync(modele);
         const styles = (await zip.file("word/styles.xml")?.async("string")) ?? "";
 
@@ -296,16 +300,17 @@ export class RevueDePresseService {
         const h1 = styleId("heading 1") ?? styleId("Title");
         const h2 = styleId("heading 2");
 
-        const run = (t: string, o: { gras?: boolean; taille?: number; couleur?: string } = {}) =>
-            `<w:r><w:rPr>${o.gras ? "<w:b/>" : ""}${o.couleur ? `<w:color w:val="${o.couleur}"/>` : ""}${o.taille ? `<w:sz w:val="${o.taille * 2}"/>` : ""}</w:rPr><w:t xml:space="preserve">${echapperXml(t)}</w:t></w:r>`;
+        const kT = POLICES[typo.titres].echelleTitre;
+        const run = (t: string, o: { gras?: boolean; taille?: number; couleur?: string; titre?: boolean } = {}) =>
+            `<w:r><w:rPr>${rFonts(o.titre ? typo.titres : typo.texte)}${o.gras ? "<w:b/>" : ""}${o.couleur ? `<w:color w:val="${o.couleur}"/>` : ""}${o.taille ? `<w:sz w:val="${o.taille * 2}"/>` : ""}</w:rPr><w:t xml:space="preserve">${echapperXml(t)}</w:t></w:r>`;
         const para = (contenu: string, style?: string | null, apres = 120) =>
             `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ""}<w:spacing w:after="${apres}"/></w:pPr>${contenu}</w:p>`;
 
         const now = new Date();
-        let corps = para(run(titre, h1 ? {} : { gras: true, taille: 18 }), h1, 80);
+        let corps = para(run(titre, { titre: true, gras: true, taille: Math.round(22 * kT) }), h1, 80);
         corps += para(run(`${dateLongue(now)} · ${articles.length} articles des ${jours} derniers jours`, { couleur: "505055", taille: 10 }), null, 240);
         for (const [rubrique, liste] of this.grouper(articles, categories)) {
-            corps += para(run(rubrique, h2 ? {} : { gras: true, taille: 13, couleur: "4B4BA4" }), h2, 120);
+            corps += para(run(rubrique, { titre: true, gras: true, taille: Math.round(15 * kT), couleur: "4B4BA4" }), h2, 120);
             for (const a of liste) {
                 const resume = texteSimple(a.resume ?? a.description);
                 corps += para(run(a.titre, { gras: true, taille: 12 }), null, 40);
@@ -313,7 +318,7 @@ export class RevueDePresseService {
                 corps += para(run(`${a.flux.nom} · ${dateLongue(a.date_publication ?? a.createdAt)} · ${a.lien}`, { taille: 8, couleur: "4B4BA4" }), null, 200);
             }
         }
-        return docxAvecCorps(modele, corps, { titre, date: dateLongue(now) });
+        return docxAvecCorps(modele, corps, { titre, date: dateLongue(now) }, typo);
     }
 
     async getRevue(userId: string, id_revue: string, voulu?: "pdf" | "docx") {
