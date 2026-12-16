@@ -58,6 +58,7 @@ export default class FluxRepository {
   async getDueForRefresh(cutoff: Date) {
     return await this.db.flux.findMany({
       where: {
+        actif: true,
         OR: [{ last_crawled_at: null }, { last_crawled_at: { lt: cutoff } }],
       },
     });

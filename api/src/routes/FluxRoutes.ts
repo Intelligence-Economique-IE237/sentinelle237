@@ -2,7 +2,7 @@ import { Router } from "express";
 import { Role } from "@prisma/client";
 import FluxController from "../controllers/FluxController";
 import ValidateRequest from "../middlewares/ValidateRequest";
-import { createFluxSchema, epingleSchema, updateFluxByAdminSchema } from "../validations/FluxValidations";
+import { createFluxAdminSchema, createFluxSchema, epingleSchema, updateFluxByAdminSchema } from "../validations/FluxValidations";
 import Auth from "../middlewares/Auth";
 import { uploadLogo } from "../middlewares/upload";
 import { HttpException } from "../utils/HttpExceptions";
@@ -13,6 +13,14 @@ const authMiddleware = new Auth();
 
 router
   .get("/admin/all", authMiddleware.verifyRoles([Role.admin]), fluxController.getAllForAdmin.bind(fluxController))
+  .post(
+    "/admin",
+    authMiddleware.verifyRoles([Role.admin]),
+    ValidateRequest(createFluxAdminSchema),
+    fluxController.createByAdmin.bind(fluxController)
+  )
+  .post("/admin/:id/refresh", authMiddleware.verifyRoles([Role.admin]), fluxController.refreshByAdmin.bind(fluxController))
+  .delete("/admin/:id", authMiddleware.verifyRoles([Role.admin]), fluxController.deleteByAdmin.bind(fluxController))
   .patch(
     "/admin/:id",
     authMiddleware.verifyRoles([Role.admin]),

@@ -17,6 +17,8 @@ enum Offre {
 }
 
 model User {
+  annoncesLues AnnonceLue[]
+  annoncesEnvoyees Annonce[] @relation("AnnonceAuteur")
   id_user                         String    @id @default(uuid())
   pseudo                          String    @unique
   mail                            String    @unique
@@ -126,6 +128,11 @@ model Flux {
   officiel        Boolean        @default(false)
   /// Organisme émetteur affiché (ex. « COBAC », « MINFI »)
   organisme       String?
+  /// Suspendu par l'admin : plus collecté, articles conservés
+  actif           Boolean        @default(true)
+  /// Dernière erreur de collecte (effacée au prochain succès)
+  derniere_erreur    String?
+  derniere_erreur_at DateTime?
   last_crawled_at DateTime?
   created_by      String?
   createdByUser   User?          @relation("FluxCreator", fields: [created_by], references: [id_user])
@@ -528,4 +535,42 @@ model NoteCauri {
   @@index([user_id, createdAt])
   @@index([statut, createdAt])
   @@map("notes_cauri")
+}
+
+/// Annonce de l'admin à tous les utilisateurs (ou à une partie) : dans l'app, en push, par e-mail
+model Annonce {
+  id_annonce    String       @id @default(uuid())
+  titre         String
+  message       String
+  /// Chemin de l'app (/cauri) ou adresse https ouverte au clic
+  lien          String?
+  /// tous, admins, ou region:<Région>
+  audience      String       @default("tous")
+  dans_app      Boolean      @default(true)
+  push          Boolean      @default(true)
+  email         Boolean      @default(false)
+  /// en_cours, terminee
+  statut        String       @default("en_cours")
+  destinataires Int          @default(0)
+  push_envoyes  Int          @default(0)
+  emails_envoyes Int         @default(0)
+  auteur_id     String?
+  auteur        User?        @relation("AnnonceAuteur", fields: [auteur_id], references: [id_user], onDelete: SetNull)
+  lues          AnnonceLue[]
+  createdAt     DateTime     @default(now())
+  fin_at        DateTime?
+
+  @@index([createdAt])
+  @@map("annonces")
+}
+
+model AnnonceLue {
+  annonce_id String
+  annonce    Annonce  @relation(fields: [annonce_id], references: [id_annonce], onDelete: Cascade)
+  user_id    String
+  user       User     @relation(fields: [user_id], references: [id_user], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([annonce_id, user_id])
+  @@map("annonces_lues")
 }

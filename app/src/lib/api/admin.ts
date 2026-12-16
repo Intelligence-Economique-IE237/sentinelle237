@@ -54,6 +54,11 @@ export async function updateFluxAdmin(
     ville?: string | null
     officiel?: boolean
     organisme?: string | null
+    nom?: string
+    url_site?: string | null
+    lien_rss?: string
+    is_suggestion?: boolean
+    actif?: boolean
   }
 ): Promise<AdminFluxItem> {
   const { data } = await apiClient.patch<{ flux: AdminFluxItem }>(`/flux/admin/${id}`, payload)
@@ -132,4 +137,77 @@ export async function ameliorerMedias(): Promise<EtatMedias> {
 export async function etatMedias(): Promise<EtatMedias> {
   const { data } = await apiClient.get<EtatMedias>("/admin/medias/ameliorer")
   return data
+}
+
+/** Ajout d'une source par l'admin (RSS détecté, sinon page web lue directement). */
+export async function creerFluxAdmin(payload: {
+  identifiant: string
+  nom?: string
+  catalogue?: boolean
+  officiel?: boolean
+  organisme?: string
+  suivre?: boolean
+}): Promise<{ flux: AdminFluxItem; articles: number; existait?: boolean }> {
+  const { data } = await apiClient.post("/flux/admin", payload)
+  return data
+}
+
+export async function actualiserFluxAdmin(id: string): Promise<{ nouveaux: number; lus: number }> {
+  const { data } = await apiClient.post(`/flux/admin/${id}/refresh`)
+  return data
+}
+
+export async function supprimerFluxAdmin(id: string): Promise<{ nom: string; articles: number; abonnes: number }> {
+  const { data } = await apiClient.delete(`/flux/admin/${id}`)
+  return data
+}
+
+/* ------------------------------ Annonces ------------------------------ */
+
+export interface Annonce {
+  id_annonce: string
+  titre: string
+  message: string
+  lien: string | null
+  audience: string
+  dans_app: boolean
+  push: boolean
+  email: boolean
+  statut: "en_cours" | "terminee"
+  destinataires: number
+  push_envoyes: number
+  emails_envoyes: number
+  lues: number
+  createdAt: string
+  auteur: { pseudo: string } | null
+}
+
+export interface DemandeAnnonce {
+  titre: string
+  message: string
+  lien?: string | null
+  audience: string
+  dans_app: boolean
+  push: boolean
+  email: boolean
+  test?: boolean
+}
+
+export async function getAnnoncesAdmin(): Promise<Annonce[]> {
+  const { data } = await apiClient.get<{ annonces: Annonce[] }>("/annonces/admin")
+  return data.annonces ?? []
+}
+
+export async function apercuAnnonce(audience: string): Promise<{ utilisateurs: number; avecPush: number }> {
+  const { data } = await apiClient.get("/annonces/admin/apercu", { params: { audience } })
+  return data
+}
+
+export async function envoyerAnnonce(d: DemandeAnnonce): Promise<{ test: boolean; push?: number; email?: number; annonce?: Annonce }> {
+  const { data } = await apiClient.post("/annonces/admin", d)
+  return data
+}
+
+export async function supprimerAnnonce(id: string): Promise<void> {
+  await apiClient.delete(`/annonces/admin/${id}`)
 }

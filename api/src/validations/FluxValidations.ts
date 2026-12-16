@@ -15,11 +15,19 @@ export const listArticlesQuerySchema = z.object({
 });
 export type ListArticlesQuery = z.infer<typeof listArticlesQuerySchema>;
 
+const oui = z.enum(["oui", "non"]).optional();
 export const listFluxQuerySchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
   type: z.nativeEnum(FluxType).optional(),
   categorie: z.string().min(1).optional(),
+  // Admin : recherche (nom ou adresse) et filtres
+  q: z.string().trim().max(120).optional(),
+  officiel: oui,
+  actif: oui,
+  catalogue: oui,
+  erreur: oui,
+  tri: z.enum(["recent", "nom", "articles", "abonnes", "collecte"]).optional(),
 });
 export type ListFluxQuery = z.infer<typeof listFluxQuerySchema>;
 
@@ -54,6 +62,11 @@ export const updateFluxByAdminSchema = z
     ville: z.string().trim().max(80).nullable().optional(),
     officiel: z.boolean().optional(),
     organisme: z.string().trim().max(80).nullable().optional(),
+    nom: z.string().trim().min(2).max(120).optional(),
+    url_site: z.string().trim().url().max(500).nullable().optional(),
+    lien_rss: z.string().trim().min(3).max(1000).optional(),
+    is_suggestion: z.boolean().optional(),
+    actif: z.boolean().optional(),
   })
   .refine(
     (d) =>
@@ -64,8 +77,13 @@ export const updateFluxByAdminSchema = z
       d.region !== undefined ||
       d.ville !== undefined ||
       d.officiel !== undefined ||
-      d.organisme !== undefined,
-    { message: "Indique au moins une zone, une catégorie, un logo ou une couverture géographique" }
+      d.organisme !== undefined ||
+      d.nom !== undefined ||
+      d.url_site !== undefined ||
+      d.lien_rss !== undefined ||
+      d.is_suggestion !== undefined ||
+      d.actif !== undefined,
+    { message: "Rien à modifier" }
   );
 export type UpdateFluxByAdminInput = z.infer<typeof updateFluxByAdminSchema>;
 
@@ -73,3 +91,15 @@ export const epingleSchema = z.object({
   epingle: z.boolean(),
 });
 export type EpingleInput = z.infer<typeof epingleSchema>;
+export const createFluxAdminSchema = z.object({
+  identifiant: z.string().trim().min(3).max(1000),
+  nom: z.string().trim().max(120).optional(),
+  categorie: z.string().min(1).optional(),
+  /** Ajoutée au catalogue proposé aux utilisateurs */
+  catalogue: z.boolean().optional().default(true),
+  officiel: z.boolean().optional().default(false),
+  organisme: z.string().trim().max(80).optional(),
+  /** L'admin suit aussi la source dans son propre fil */
+  suivre: z.boolean().optional().default(false),
+});
+export type CreateFluxAdminInput = z.infer<typeof createFluxAdminSchema>;

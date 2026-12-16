@@ -294,4 +294,28 @@ export class MailService {
             html: this.v3Layout("Tu as déjà un compte", corps),
         });
     }
+
+    /** Annonce de l'équipe Sentinelle237 (envoyée depuis l'admin). */
+    async sendAnnonceEmail(to: string, pseudo: string, titre: string, message: string, lien: string | null) {
+        const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const paragraphes = message
+            .split(/\n{2,}/)
+            .map((p) => `<p style="margin:0 0 12px;font-size:15px;line-height:22px;color:#505055">${echapper(p).replace(/\n/g, "<br>")}</p>`)
+            .join("");
+        const bouton = lien
+            ? `<p style="margin:20px 0 0"><a href="${echapper(lien)}" style="display:inline-block;padding:14px 22px;border-radius:999px;background:#4B4BA4;color:#FFFFFF;font-size:15px;font-weight:600;text-decoration:none">Ouvrir Sentinelle237</a></p>`
+            : "";
+        const corps = `
+<p style="margin:0 0 8px;font-size:15px;color:#505055">Bonjour ${echapper(pseudo)},</p>
+<h1 style="margin:0 0 12px;font-size:22px;line-height:28px;font-weight:600">${echapper(titre)}</h1>
+${paragraphes}${bouton}
+<p style="margin:24px 0 0;font-size:13px;line-height:18px;color:#737377">Tu reçois ce message parce que tu as un compte Sentinelle237.</p>`;
+        await this.transporter.sendMail({
+            from: MAIL_FROM,
+            to,
+            subject: titre,
+            text: `Bonjour ${pseudo},\n\n${titre}\n\n${message}${lien ? `\n\n${lien}` : ""}`,
+            html: this.v3Layout(titre, corps),
+        });
+    }
 }
