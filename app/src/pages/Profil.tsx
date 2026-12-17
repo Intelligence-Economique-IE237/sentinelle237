@@ -7,6 +7,7 @@ import {
   BookmarkCheck,
   Camera,
   ChevronRight,
+  CreditCard,
   HelpCircle,
   Clock,
   FileText,
@@ -49,6 +50,8 @@ import {
 } from "@/lib/accessibilite"
 import { PAYS, REGIONS, codePays, regionDeVille } from "@/lib/zones"
 import { cn } from "@/lib/utils"
+import { useAbonnement } from "@/hooks/useAbonnement"
+import { LIBELLES_FORMULE } from "@/lib/api/abonnement"
 
 /** Profil (maquette V3) et ses sous-écrans : /profil, /profil/modifier, /profil/zone… */
 export default function Profil() {
@@ -150,6 +153,12 @@ function Accueil({ user }: { user: User }) {
   const vue = (type: string) => () => navigate("/", { state: { view: { type } } })
   const region = user.region || regionDeVille(codePays(user.pays), user.ville)
   const zone = [user.ville, region, user.pays].filter(Boolean).join(" · ")
+  const { etat: abonnement } = useAbonnement()
+  const sousAbonnement = !abonnement
+    ? "Formule et tarifs"
+    : abonnement.formule === "essai" && abonnement.joursRestants !== null
+      ? `Essai : ${abonnement.joursRestants} jour${abonnement.joursRestants > 1 ? "s" : ""} restant${abonnement.joursRestants > 1 ? "s" : ""}`
+      : LIBELLES_FORMULE[abonnement.formule]
   const [sortie, setSortie] = useState(false)
 
   async function deconnecter() {
@@ -191,6 +200,7 @@ function Accueil({ user }: { user: User }) {
       <Groupe titre="Compte">
         <Ligne to="/profil/modifier" titre="Mon profil" sous="Nom, photo, fonction" icone={UserRound} fond="bg-pri25 text-encre" />
         <Ligne to="/profil/zone" titre="Ma zone" sous={zone || "À renseigner"} icone={MapPin} fond="bg-sarc" />
+        <Ligne to="/abonnement" titre="Mon abonnement" sous={sousAbonnement} icone={CreditCard} fond="bg-pri25 text-encre" />
         <Ligne to="/account" titre="Sécurité" sous="Mot de passe, double authentification, suppression" icone={ShieldCheck} fond="bg-peche" />
       </Groupe>
 

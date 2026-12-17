@@ -16,6 +16,9 @@ import type {
     VerifyTotpLoginInput,
 } from "../validations/UserValidations";
 import dotenv from "dotenv";
+import { AbonnementService } from "./AbonnementService";
+
+const abonnementService = new AbonnementService();
 
 dotenv.config();
 
@@ -151,6 +154,7 @@ export default class AuthService {
             region: data.region || null,
             ville: data.ville,
             verified: true,
+            ...abonnementService.essaiPourNouveauCompte(),
         });
 
         const tokens = this.jwtService.genAuthTokens(this.buildPayload(user));
@@ -163,6 +167,7 @@ export default class AuthService {
 
         const user = await this.userService.create({
             ...data,
+            ...abonnementService.essaiPourNouveauCompte(),
             token_verification: hashToken(rawToken),
             token_expiration: expiresAt,
         });

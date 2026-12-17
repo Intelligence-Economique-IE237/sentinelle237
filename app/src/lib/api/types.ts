@@ -478,7 +478,7 @@ export const FLUX_ZONES = ["afrique", "europe", "amerique", "asie", "oceanie", "
 export type FluxZone = (typeof FLUX_ZONES)[number]
 
 /** Valeurs de l'enum Prisma `Offre` côté API. */
-export const USER_OFFRES = ["community", "entreprise"] as const
+export const USER_OFFRES = ["community", "essai", "plus", "organisation", "entreprise"] as const
 export type UserOffre = (typeof USER_OFFRES)[number]
 
 export interface AdminUser {
@@ -494,6 +494,9 @@ export interface AdminUser {
   activated: boolean
   totp_enabled: boolean
   offre: string
+  /** Fin de l'essai ou de la période payée */
+  offre_fin?: string | null
+  organisation_id?: string | null
   createdAt: string
   updatedAt: string
 }

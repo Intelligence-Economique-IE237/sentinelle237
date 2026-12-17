@@ -4,6 +4,7 @@ import { toast } from "@/components/mira/toast-manager"
 import { useCachedFetch } from "@/hooks/useCachedFetch"
 import { deleteUser, getUsers, updateUser } from "@/lib/api/admin"
 import { ApiError } from "@/lib/api/client"
+import { definirOffreCompte, LIBELLES_OFFRE, type OffreCompte } from "@/lib/api/abonnement"
 import { USER_OFFRES, type AdminUser, type AdminUserUpdatePayload, type UserRole } from "@/lib/api/types"
 import {
   MButton,
@@ -69,6 +70,8 @@ export function AdminUsersTab() {
 
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null)
   const [editForm, setEditForm] = useState<AdminUserUpdatePayload>({})
+  /** Fin de la formule, au format AAAA-MM-JJ ("" = sans fin) */
+  const [finOffre, setFinOffre] = useState("")
   const [saving, setSaving] = useState(false)
   const [deletingUser, setDeletingUser] = useState<AdminUser | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -78,6 +81,7 @@ export function AdminUsersTab() {
   function openEdit(user: AdminUser) {
     setEditingUser(user)
     setEditForm({ role: user.role, activated: user.activated, verified: user.verified, offre: user.offre })
+    setFinOffre(user.offre_fin ? user.offre_fin.slice(0, 10) : "")
   }
 
   async function handleQuickVerify(user: AdminUser) {
@@ -98,7 +102,13 @@ export function AdminUsersTab() {
     if (!editingUser) return
     setSaving(true)
     try {
-      await updateUser(editingUser.id_user, editForm)
+      const { offre, ...reste } = editForm
+      await updateUser(editingUser.id_user, reste)
+      const nouvelleFin = finOffre ? new Date(`${finOffre}T23:59:59`).toISOString() : null
+      const ancienneFin = editingUser.offre_fin ? editingUser.offre_fin.slice(0, 10) : ""
+      if ((offre && offre !== editingUser.offre) || finOffre !== ancienneFin) {
+        await definirOffreCompte(editingUser.id_user, (offre ?? editingUser.offre) as OffreCompte, nouvelleFin)
+      }
       toast.add({ title: "Utilisateur mis à jour", description: editingUser.pseudo, type: "success" })
       setEditingUser(null)
       await refresh()
@@ -227,7 +237,15 @@ export function AdminUsersTab() {
                   <td className={cn(TD, "hidden text-m-body md:table-cell")}>
                     {[user.ville, user.pays].filter(Boolean).join(", ") || "—"}
                   </td>
-                  <td className={cn(TD, "hidden font-mono text-[12px] text-m-strong lg:table-cell")}>{user.offre}</td>
+                  <td className={cn(TD, "hidden text-[13px] text-m-strong lg:table-cell")}>
+                    {LIBELLES_OFFRE[user.offre as OffreCompte] ?? user.offre}
+                    {user.offre_fin && (
+                      <span className="block text-[12px] text-m-soft">
+                        {new Date(user.offre_fin) < new Date() ? "terminée le " : "jusqu’au "}
+                        {new Date(user.offre_fin).toLocaleDateString("fr-FR")}
+                      </span>
+                    )}
+                  </td>
                   <td className={TD}>
                     <MPill tone={user.activated ? "lime" : "peach"}>{user.activated ? "Actif" : "Inactif"}</MPill>
                   </td>
@@ -282,7 +300,7 @@ export function AdminUsersTab() {
         open={!!editingUser}
         onOpenChange={(open) => !open && setEditingUser(null)}
         title={`Modifier ${editingUser?.pseudo ?? ""}`}
-        description="Rôle, offre, statut et vérification de l’email."
+        description="Rôle, formule, statut et vérification de l’email."
         footer={
           <>
             <MButton variant="light" onClick={() => setEditingUser(null)} disabled={saving}>
@@ -304,15 +322,23 @@ export function AdminUsersTab() {
               className="w-full rounded-2xl"
             />
           </MField>
-          <MField label="Offre">
+          <MField label="Formule">
             <MSelect
-              ariaLabel="Offre"
+              ariaLabel="Formule"
               value={editForm.offre ?? USER_OFFRES[0]}
               onChange={(v) => setEditForm((prev) => ({ ...prev, offre: v }))}
-              options={USER_OFFRES.map((o) => ({ value: o, label: o.charAt(0).toUpperCase() + o.slice(1) }))}
+              options={USER_OFFRES.map((o) => ({ value: o, label: LIBELLES_OFFRE[o] }))}
               className="w-full rounded-2xl"
             />
           </MField>
+          {editForm.offre !== "community" && (
+            <MField label="Fin de la formule" hint="(vide = sans fin)" htmlFor="offre_fin">
+              <MInput id="offre_fin" type="date" value={finOffre} onChange={(e) => setFinOffre(e.target.value)} className="rounded-2xl" />
+            </MField>
+          )}
+          {editingUser?.organisation_id && (
+            <p className="text-[13px] text-m-soft">Ce compte est membre d’une organisation : gère-le dans l’onglet Organisations.</p>
+          )}
           <label
             htmlFor="activated"
             className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-m-surface-2 px-4 py-3"

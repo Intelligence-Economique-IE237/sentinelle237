@@ -4,6 +4,9 @@ import UserService from "../services/UserService";
 import type { AuthRequest } from "../middlewares/Auth";
 import { HttpException, HttpValidationExceptions } from "../utils/HttpExceptions";
 import { listUsersQuerySchema } from "../validations/UserValidations";
+import { AbonnementService } from "../services/AbonnementService";
+
+const abonnementService = new AbonnementService();
 
 const userService = new UserService();
 
@@ -44,7 +47,8 @@ export default class UserController {
         try {
             if (!req.user) throw new HttpException(401, "Unauthorized");
             const user = await this.userService.getById(req.user.id_user);
-            res.status(200).json({ user: this.userService.sanitize(user) });
+            const abonnement = await abonnementService.etat(req.user.id_user);
+            res.status(200).json({ user: { ...this.userService.sanitize(user), abonnement } });
         } catch (err) {
             next(err);
         }
