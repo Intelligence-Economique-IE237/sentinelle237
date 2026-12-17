@@ -217,6 +217,7 @@ export default class AlerteService {
     mot_cle: string;
     nombre_resultats: AlerteNombreResultats;
     envoye_a: string;
+    frequence?: AlerteFrequence;
   }) {
     const limit =
       alerte.nombre_resultats === AlerteNombreResultats.meilleurs ? Number(ALERTE_TOP_RESULTS_COUNT) : undefined;
@@ -227,7 +228,8 @@ export default class AlerteService {
     await this.mailService.sendAlerteDigest(
       alerte.envoye_a,
       alerte.mot_cle,
-      unsent.map((r) => ({ titre: r.titre, lien: r.lien }))
+      unsent.map((r) => ({ titre: r.titre, lien: r.lien, date: r.date_publication ?? r.createdAt, description: r.description })),
+      alerte.frequence ?? "quotidien"
     );
 
     await this.alerteResultatRepository.markManyAsSent(unsent.map((r) => r.id_resultat));

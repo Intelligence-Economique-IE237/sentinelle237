@@ -180,7 +180,15 @@ export interface Annonce {
   lues: number
   createdAt: string
   auteur: { pseudo: string } | null
+  blocs?: BlocAnnonce[] | null
 }
+
+/** Bloc du contenu de l'e-mail d'une annonce. */
+export type BlocAnnonce =
+  | { type: "texte"; texte: string }
+  | { type: "image"; url: string; alt: string; lien?: string | null }
+  | { type: "bouton"; texte: string; lien: string }
+  | { type: "separateur" }
 
 export interface DemandeAnnonce {
   titre: string
@@ -190,6 +198,7 @@ export interface DemandeAnnonce {
   dans_app: boolean
   push: boolean
   email: boolean
+  blocs?: BlocAnnonce[] | null
   test?: boolean
 }
 
@@ -205,6 +214,20 @@ export async function apercuAnnonce(audience: string): Promise<{ utilisateurs: n
 
 export async function envoyerAnnonce(d: DemandeAnnonce): Promise<{ test: boolean; push?: number; email?: number; annonce?: Annonce }> {
   const { data } = await apiClient.post("/annonces/admin", d)
+  return data
+}
+
+/** Image d'annonce : réduite à 1200 px et hébergée par l'API ; l'adresse renvoyée est publique. */
+export async function envoyerImageAnnonce(fichier: File): Promise<{ id_image: string; url: string; largeur: number; hauteur: number }> {
+  const form = new FormData()
+  form.append("image", fichier)
+  const { data } = await apiClient.post("/annonces/admin/images", form, { headers: { "Content-Type": "multipart/form-data" } })
+  return data
+}
+
+/** HTML exact de l'e-mail, rendu par l'API. */
+export async function apercuEmailAnnonce(d: { titre: string; message: string; lien?: string | null; blocs?: BlocAnnonce[] | null }): Promise<string> {
+  const { data } = await apiClient.post<string>("/annonces/admin/apercu-email", d, { responseType: "text" })
   return data
 }
 

@@ -10,6 +10,7 @@ import { HttpException } from "./utils/HttpExceptions";
 import { startFluxRefreshJob } from "./jobs/FluxRefreshJob";
 import { startAlerteJobs } from "./jobs/AlerteJob";
 import { startDashboardJobs } from "./jobs/DashboardJob";
+import { startAbonnementJobs } from "./jobs/AbonnementJob";
 import { mlInferenceService } from "./services/MLInferenceService";
 import { cauriFile } from "./services/cauri/CauriService";
 import { demarrerRattrapageClassement } from "./services/ClassementRattrapage";
@@ -67,6 +68,7 @@ if (require.main === module) {
       startFluxRefreshJob();
       startAlerteJobs();
       startDashboardJobs();
+      startAbonnementJobs();
       await cauriFile.demarrer();
       demarrerRattrapageClassement();
     } catch (err) {

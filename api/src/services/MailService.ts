@@ -1,11 +1,59 @@
 import nodemailer from "nodemailer";
-import { getFrontendUrl } from "../utils/frontendUrl";
 import dotenv from "dotenv";
+import {
+    COULEURS as C,
+    POLICE,
+    bouton,
+    coches,
+    encart,
+    esc,
+    espace,
+    etapes,
+    image,
+    interieur,
+    lienApp,
+    logo,
+    page,
+    paragraphe,
+    separateur,
+    texteEnParagraphes,
+    titre,
+} from "./mail/gabarit";
 
 dotenv.config();
 
-const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM, APP_URL, APP_NAME } =
-    process.env as { [key: string]: string };
+const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM, APP_URL } = process.env as { [key: string]: string };
+
+/** Bloc de contenu d'une annonce envoyée par e-mail. */
+export type BlocEmail =
+    | { type: "texte"; texte: string }
+    | { type: "image"; url: string; alt: string; lien?: string | null }
+    | { type: "bouton"; texte: string; lien: string }
+    | { type: "separateur" };
+
+export interface ResultatAlerteEmail {
+    titre: string;
+    lien: string;
+    date?: Date | null;
+    description?: string | null;
+}
+
+const centre = (html: string) =>
+    `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto"><tr><td>${html}</td></tr></table>`;
+
+/** « il y a 2 h », « hier », « le 12/12 » */
+function depuis(date: Date) {
+    const min = Math.round((Date.now() - date.getTime()) / 60000);
+    if (min < 60) return `il y a ${Math.max(1, min)} min`;
+    const h = Math.round(min / 60);
+    if (h < 24) return `il y a ${h} h`;
+    if (h < 48) return "hier";
+    return `le ${date.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Africa/Douala" })}`;
+}
+
+const jourLong = (d: Date) => d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Douala" });
+const dateLongue = (d: Date) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Douala" });
+const fcfa = (n: number) => `${n.toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ")} FCFA`;
 
 export class MailService {
     private transporter;
@@ -25,297 +73,356 @@ export class MailService {
         });
     }
 
-    async sendVerificationEmail(to: string, pseudo: string, rawToken: string) {
-        const link = `${APP_URL}/api/auth/verify-email?token=${rawToken}`;
-        await this.transporter.sendMail({
-            from: MAIL_FROM,
-            to,
-            subject: `${APP_NAME} - Vérification de votre email`,
-            html: `
-        <!DOCTYPE html>
-        <html lang="fr">
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>Vérifiez votre adresse email</title>
-        </head>
-        <body style="margin:0;padding:40px 0;background-color:#F3F4F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-
-          <table width="100%" cellpadding="0" cellspacing="0" border="0">
-            <tr>
-              <td align="center">
-
-                <table width="560" cellpadding="0" cellspacing="0" border="0"
-                  style="background-color:#6C6FF5;border-radius:20px;overflow:hidden;">
-                  <tr>
-                    <td style="padding: 28px 32px 20px 32px;">
-                      <p style="margin:0;font-size:17px;font-weight:700;color:#FFFFFF;letter-spacing:-0.2px;">
-                        ✦ &nbsp;Sentinelle 237
-                      </p>
-                    </td>
-                  </tr>
-
-                  <tr>
-                    <td style="padding: 0 12px;">
-                      <table width="100%" cellpadding="0" cellspacing="0" border="0"
-                        style="background:#FFFFFF;border-radius:14px;overflow:hidden;">
-                        <tr>
-                          <td style="padding: 44px 40px 40px 40px;">
-
-                            <h1 style="margin:0 0 20px 0;font-size:46px;font-weight:800;line-height:1.08;color:#0F0F0F;letter-spacing:-1.5px;">
-                              Vérifiez votre adresse email.
-                            </h1>
-
-                            <hr style="border:none;border-top:1px solid #E5E7EB;margin:0 0 24px 0;">
-
-                            <p style="margin:0 0 28px 0;font-size:15px;line-height:1.65;color:#6B7280;">
-                              Bienvenue sur Sentinelle&nbsp;237&nbsp;! Cliquez sur le bouton
-                              ci-dessous pour vérifier votre adresse email et activer votre
-                              compte. Ce lien expire dans <strong style="color:#374151;">15&nbsp;minutes</strong>.
-                            </p>
-
-                            <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
-                              <tr>
-                                <td style="border-radius:100px;background:#6C6FF5;">
-                                  <a href="${link}"
-                                     style="display:inline-block;padding:15px 36px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:100px;">
-                                    Vérifier mon adresse email
-                                  </a>
-                                </td>
-                              </tr>
-                            </table>
-
-                            <p style="margin:0 0 6px 0;font-size:13.5px;color:#9CA3AF;">
-                              Si le bouton ne fonctionne pas, collez ce lien dans votre navigateur&nbsp;:
-                            </p>
-                            <p style="margin:0 0 28px 0;font-size:12.5px;word-break:break-all;">
-                              <a href="${link}" style="color:#6C6FF5;text-decoration:underline;">${link}</a>
-                            </p>
-
-                            <p style="margin:0;font-size:13.5px;line-height:1.65;color:#6B7280;">
-                              Si vous n'avez pas créé de compte sur Sentinelle&nbsp;237 ou si vous
-                              pensez qu'il y a une erreur, contactez-nous à
-                              <a href="mailto:contact@iecameroun.cm"
-                                 style="color:#0F0F0F;font-weight:700;text-decoration:underline;">
-                                contact@iecameroun.cm
-                              </a>.
-                              Nous sommes là pour vous aider&nbsp;!
-                            </p>
-
-                          </td>
-                        </tr>
-                      </table>
-                    </td>
-                  </tr>
-
-                  <tr>
-                    <td style="padding: 10px 12px 12px 12px;">
-                      <table width="100%" cellpadding="0" cellspacing="0" border="0"
-                        style="background:#FFFFFF;border-radius:14px;overflow:hidden;">
-                        <tr>
-                          <td align="center" style="padding: 20px 40px;">
-                            <a href="https://sentinelle237.iecameroun.cm"
-                               style="font-size:13.5px;color:#6C6FF5;text-decoration:underline;font-weight:600;margin:0 12px;">
-                              Sentinelle 237
-                            </a>
-                            <a href="https://iecameroun.cm"
-                               style="font-size:13.5px;color:#6C6FF5;text-decoration:underline;font-weight:600;margin:0 12px;">
-                              IE237
-                            </a>
-                            <a href="mailto:contact@iecameroun.cm"
-                               style="font-size:13.5px;color:#6C6FF5;text-decoration:underline;font-weight:600;margin:0 12px;">
-                              Contact
-                            </a>
-                          </td>
-                        </tr>
-                      </table>
-                    </td>
-                  </tr>
-
-                  <tr>
-                    <td align="center" style="padding: 18px 32px 24px 32px;">
-                      <p style="margin:0;font-size:13px;color:rgba(255,255,255,0.65);">
-                        Envoyé avec ❤️ par l'équipe Sentinelle 237
-                      </p>
-                    </td>
-                  </tr>
-
-                </table>
-
-              </td>
-            </tr>
-          </table>
-
-        </body>
-        </html>
-      `,
-        });
+    private envoyer(to: string, subject: string, html: string, text: string) {
+        return this.transporter.sendMail({ from: MAIL_FROM, to, subject, html, text });
     }
 
-    async sendAlerteDigest(to: string, motCle: string, items: { titre: string; lien: string }[]) {
-  const listHtml = items
-    .map(
-      (item) =>
-        `<li style="margin-bottom:12px;"><a href="${item.lien}" style="color:#6C6FF5;text-decoration:none;font-weight:600;">${item.titre}</a></li>`
-    )
-    .join("");
+    /* --------------------------- Inscription et compte --------------------------- */
 
-  const html = `<!DOCTYPE html>
-    <html lang="fr">
-    <head><meta charset="utf-8"></head>
-    <body style="margin:0;padding:32px 0;background-color:#F3F4F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-      <table width="100%" cellpadding="0" cellspacing="0" border="0">
-        <tr><td align="center">
-          <table width="560" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF;border-radius:14px;overflow:hidden;">
-            <tr><td style="padding:28px 32px 8px 32px;">
-              <p style="margin:0;font-size:15px;font-weight:700;color:#6C6FF5;">✦ Sentinelle 237 — Alerte</p>
-            </td></tr>
-            <tr><td style="padding:8px 32px 32px 32px;">
-              <h2 style="margin:0 0 16px 0;font-size:22px;color:#0F0F0F;">Nouveaux résultats pour "${motCle}"</h2>
-              <ul style="margin:0;padding-left:18px;font-size:14px;color:#374151;">
-                ${listHtml}
-              </ul>
-            </td></tr>
-          </table>
-        </td></tr>
-      </table>
-    </body>
-    </html>`;
-
-  await this.transporter.sendMail({
-    from: MAIL_FROM,
-    to,
-    subject: `Sentinelle 237 - Nouveaux résultats pour "${motCle}"`,
-    html,
-  });
-}
-    async sendResetPasswordEmail(to: string, pseudo: string, rawToken: string, hours = 1) {
-  // Page de l'app (front), pas de l'API : APP_URL désigne l'API
-  const lien = `${getFrontendUrl()}/reset-password?token=${encodeURIComponent(rawToken)}`;
-
-  const html = `<!DOCTYPE html>
-<html lang="fr">
-<head><meta charset="utf-8"></head>
-<body style="margin:0;padding:40px 0;background-color:#F3F4F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" border="0">
-    <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" border="0" style="background-color:#6C6FF5;border-radius:20px;overflow:hidden;">
-        <tr><td style="padding: 28px 32px 20px 32px;">
-          <p style="margin:0;font-size:17px;font-weight:700;color:#FFFFFF;">✦ &nbsp;Sentinelle 237</p>
-        </td></tr>
-        <tr><td style="padding: 0 12px;">
-          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF;border-radius:14px;overflow:hidden;">
-            <tr><td style="padding: 44px 40px 40px 40px;">
-              <h1 style="margin:0 0 20px 0;font-size:36px;font-weight:800;line-height:1.08;color:#0F0F0F;">
-                Réinitialise ton mot de passe.
-              </h1>
-              <hr style="border:none;border-top:1px solid #E5E7EB;margin:0 0 24px 0;">
-              <p style="margin:0 0 28px 0;font-size:15px;line-height:1.65;color:#6B7280;">
-                Bonjour ${pseudo}, une demande de réinitialisation de mot de passe a été faite pour ton compte.
-                Ce lien expire dans <strong style="color:#374151;">${hours > 1 ? `${hours} heures` : "1 heure"}</strong>.
-              </p>
-              <table cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
-                <tr><td style="border-radius:100px;background:#6C6FF5;">
-                  <a href="${lien}" style="display:inline-block;padding:15px 36px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:100px;">
-                    Choisir un nouveau mot de passe
-                  </a>
-                </td></tr>
-              </table>
-              <p style="margin:0;font-size:13.5px;line-height:1.65;color:#6B7280;">
-                Si tu n'es pas à l'origine de cette demande, ignore simplement cet email —
-                ton mot de passe actuel reste inchangé.
-              </p>
-            </td></tr>
-          </table>
-        </td></tr>
-        <tr><td align="center" style="padding: 18px 32px 24px 32px;">
-          <p style="margin:0;font-size:13px;color:rgba(255,255,255,0.65);">Envoyé avec ❤️ par l'équipe Sentinelle 237</p>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
-
-  await this.transporter.sendMail({
-    from: MAIL_FROM,
-    to,
-    subject: "Sentinelle 237 - Réinitialisation de mot de passe",
-    html,
-  });
-}
-
-    /* ------------------------- Gabarit V3 (sobre) ------------------------- */
-
-    private v3Layout(titre: string, corps: string) {
-        return `<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${titre}</title></head>
-<body style="margin:0;padding:32px 16px;background:#F3F3F4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#15151C">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#FFFFFF;border-radius:16px">
-<tr><td style="padding:32px 32px 8px"><p style="margin:0;font-size:17px;font-weight:600;color:#4B4BA4">Sentinelle237</p></td></tr>
-<tr><td style="padding:16px 32px 32px">${corps}</td></tr>
-</table>
-<p style="margin:16px 0 0;font-size:12px;line-height:16px;color:#737377">Think-Do Tank Intelligence Economique 237 · Yaoundé</p>
-</td></tr></table></body></html>`;
-    }
-
-    /** Code à 6 chiffres de l'inscription. */
+    /** Code à 6 chiffres de l'inscription (canevas : Bienvenue · code d'inscription). */
     async sendSignupCodeEmail(to: string, code: string, minutes: number) {
-        const corps = `
-<h1 style="margin:0;font-size:22px;line-height:28px;font-weight:600">Ton code de vérification</h1>
-<p style="margin:8px 0 24px;font-size:15px;line-height:20px;color:#505055">Saisis ce code dans Sentinelle237 pour confirmer ton adresse. Il reste valable ${minutes} minutes.</p>
-<p style="margin:0;padding:16px 0;border-radius:12px;background:#E9E9F4;text-align:center;font-size:34px;line-height:41px;font-weight:600;letter-spacing:10px;color:#15151C">${code}</p>
-<p style="margin:24px 0 0;font-size:13px;line-height:18px;color:#737377">Tu n’as pas demandé ce code ? Ignore cet e-mail : aucun compte ne sera créé.</p>`;
-        await this.transporter.sendMail({
-            from: MAIL_FROM,
+        await this.envoyer(
             to,
-            subject: `${code} est ton code Sentinelle237`,
-            text: `Ton code de vérification Sentinelle237 : ${code}\nIl reste valable ${minutes} minutes.\nTu n'as pas demandé ce code ? Ignore cet e-mail.`,
-            html: this.v3Layout("Ton code de vérification", corps),
+            `${code} est ton code Sentinelle 237`,
+            this.codeHtml(code, minutes),
+            `Bienvenue sur Sentinelle 237.\n\nTon code : ${code}\nIl expire dans ${minutes} minutes.\n\nTu n'as pas demandé ce code ? Ignore cet e-mail.`
+        );
+    }
+
+    codeHtml(code: string, minutes: number) {
+        const codeAffiche = code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
+        const fort = (t: string) => `<strong style="color:${C.encre};font-weight:600">${t}</strong>`;
+        const contenu = `
+${centre(logo(34))}
+${espace(28)}
+${encart(
+    C.pri,
+    `${titre("Bienvenue sur Sentinelle 237", { couleur: C.blanc })}
+${paragraphe("Voici ton code pour finir l’inscription. Saisis-le dans l’application.", { couleur: "#DCDCF0", marge: "12px 0 18px" })}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td bgcolor="${C.blanc}" style="background:${C.blanc};border-radius:16px;padding:12px 24px;font-size:34px;line-height:42px;font-weight:600;letter-spacing:6px;color:${C.pri};white-space:nowrap">${esc(codeAffiche)}</td></tr></table>
+${paragraphe(`Ce code expire dans ${minutes} minutes.`, { taille: 14, couleur: "#DCDCF0", marge: "14px 0 0" })}`,
+    { padding: "32px 28px" }
+)}
+${espace(30)}
+${titre("Ce qui t’attend", { taille: 22, align: "center" })}
+${espace(20)}
+${etapes([
+    `Ton fil ${fort("« Pour toi »")} apprend de tes lectures, et ${fort("Ma zone")} suit ta région.`,
+    `Les ${fort("textes officiels")} de la BEAC, de la COBAC ou du MINFI arrivent avec leur PDF.`,
+    `${fort("Cauri IA")} rédige tes notes sourcées, en Word et en PDF, sur ton papier à en-tête.`,
+    `${fort("14 jours d’essai complet")} offerts, sans carte bancaire.`,
+])}
+${separateur()}
+${paragraphe("Tu n’as pas demandé ce code ? Ignore cet e-mail : aucun compte ne sera créé.", { taille: 14, couleur: C.encre3, align: "center", marge: "20px 0 0" })}`;
+        return page({
+            titre: "Ton code Sentinelle 237",
+            preheader: `Ton code : ${code}. Il expire dans ${minutes} minutes.`,
+            contenu,
+            pied: { logo: false, liens: [["Aide et support", lienApp("/aide")]] },
         });
+    }
+
+    /** Ancien parcours : lien de vérification de l'adresse. */
+    async sendVerificationEmail(to: string, pseudo: string, rawToken: string) {
+        const lien = `${APP_URL}/api/auth/verify-email?token=${encodeURIComponent(rawToken)}`;
+        const contenu = `
+${centre(logo(34))}
+${espace(28)}
+${encart(
+    C.pri,
+    `${titre("Confirme ton adresse e-mail", { couleur: C.blanc })}
+${paragraphe(`Bonjour ${esc(pseudo)}, un clic suffit pour activer ton compte. Le lien expire dans 15 minutes.`, { couleur: "#DCDCF0", marge: "12px 0 22px" })}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${C.blanc}" style="background:${C.blanc};border-radius:999px"><a href="${esc(lien)}" style="display:inline-block;padding:14px 24px;font-size:16px;font-weight:600;color:${C.pri};text-decoration:none">Confirmer mon adresse</a></td></tr></table>`,
+    { padding: "32px 28px" }
+)}
+${paragraphe(`Le bouton ne marche pas ? Copie ce lien : <span style="word-break:break-all">${esc(lien)}</span>`, { taille: 13, couleur: C.encre3, marge: "20px 0 0" })}`;
+        await this.envoyer(
+            to,
+            "Confirme ton adresse Sentinelle 237",
+            page({ titre: "Confirme ton adresse", contenu, pied: { logo: false, liens: [["Aide et support", lienApp("/aide")]] } }),
+            `Bonjour ${pseudo},\n\nConfirme ton adresse Sentinelle 237 : ${lien}\nLe lien expire dans 15 minutes.`
+        );
     }
 
     /** Quelqu'un a voulu créer un compte avec une adresse déjà inscrite. */
     async sendAccountExistsEmail(to: string, pseudo: string) {
-        const lien = `${getFrontendUrl()}/login`;
-        const reset = `${getFrontendUrl()}/mot-de-passe-oublie`;
-        const corps = `
-<h1 style="margin:0;font-size:22px;line-height:28px;font-weight:600">Tu as déjà un compte</h1>
-<p style="margin:8px 0 24px;font-size:15px;line-height:20px;color:#505055">Bonjour ${pseudo}, une inscription a été demandée avec cette adresse, mais un compte Sentinelle237 existe déjà.</p>
-<p style="margin:0 0 12px"><a href="${lien}" style="display:inline-block;padding:14px 28px;border-radius:999px;background:#4B4BA4;color:#FFFFFF;font-size:17px;font-weight:600;text-decoration:none">Se connecter</a></p>
-<p style="margin:0;font-size:15px;line-height:20px"><a href="${reset}" style="color:#4B4BA4;text-decoration:none;font-weight:500">Mot de passe oublié ?</a></p>
-<p style="margin:24px 0 0;font-size:13px;line-height:18px;color:#737377">Ce n’était pas toi ? Tu peux ignorer cet e-mail, ton compte n’a pas changé.</p>`;
-        await this.transporter.sendMail({
-            from: MAIL_FROM,
+        const lien = lienApp("/login");
+        const contenu = `
+${centre(logo(34))}
+${espace(28)}
+${titre("Tu as déjà un compte", { align: "center" })}
+${paragraphe(`Bonjour ${esc(pseudo)}, une inscription a été demandée avec cette adresse, mais un compte Sentinelle 237 existe déjà.`, { align: "center", marge: "12px 0 24px" })}
+${centre(bouton("Me connecter", lien))}
+${paragraphe(`<a href="${esc(lienApp("/mot-de-passe-oublie"))}" style="color:${C.pri};font-weight:600;text-decoration:none">Mot de passe oublié ?</a>`, { align: "center", marge: "18px 0 24px", taille: 15 })}
+${separateur()}
+${paragraphe("Ce n’était pas toi ? Ignore cet e-mail : ton compte n’a pas changé.", { taille: 14, couleur: C.encre3, align: "center", marge: "20px 0 0" })}`;
+        await this.envoyer(
             to,
-            subject: "Tu as déjà un compte Sentinelle237",
-            text: `Bonjour ${pseudo}, un compte Sentinelle237 existe déjà avec cette adresse. Connecte-toi : ${lien}`,
-            html: this.v3Layout("Tu as déjà un compte", corps),
+            "Tu as déjà un compte Sentinelle 237",
+            page({ titre: "Tu as déjà un compte", contenu, pied: { logo: false, liens: [["Aide et support", lienApp("/aide")]] } }),
+            `Bonjour ${pseudo}, un compte Sentinelle 237 existe déjà avec cette adresse. Connecte-toi : ${lien}`
+        );
+    }
+
+    /** Lien de réinitialisation du mot de passe (canevas : Mot de passe oublié). */
+    async sendResetPasswordEmail(to: string, pseudo: string, rawToken: string, hours = 1) {
+        const lien = lienApp(`/reset-password?token=${encodeURIComponent(rawToken)}`);
+        const duree = hours > 1 ? `${hours} heures` : "une heure";
+        const cadenas = `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto"><tr><td width="72" height="72" bgcolor="${C.pri12}" style="width:72px;height:72px;border-radius:50%;background:${C.pri12};text-align:center;font-size:30px;line-height:72px">&#128274;</td></tr></table>`;
+        const contenu = `
+${centre(logo(32))}
+${espace(26)}
+${cadenas}
+${espace(22)}
+${titre("Choisis un nouveau mot de passe", { align: "center" })}
+${paragraphe(`Bonjour ${esc(pseudo)}, tu as demandé à réinitialiser ton mot de passe. Le lien ci-dessous est valable ${duree}.`, { align: "center", marge: "12px 0 24px" })}
+${centre(bouton("Choisir mon mot de passe", lien))}
+${espace(26)}
+${encart(
+    C.groupe,
+    paragraphe("Tu n’es pas à l’origine de cette demande ? Ignore cet e-mail : ton mot de passe actuel reste valable. L’équipe Sentinelle 237 ne te demandera jamais ton mot de passe.", { taille: 14 }),
+    { padding: "18px 20px", rayon: 16 }
+)}
+${paragraphe(`Le bouton ne marche pas ? Copie ce lien : <span style="word-break:break-all">${esc(lien)}</span>`, { taille: 13, couleur: C.encre3, align: "center", marge: "18px 0 0" })}`;
+        await this.envoyer(
+            to,
+            "Réinitialise ton mot de passe Sentinelle 237",
+            page({ titre: "Mot de passe oublié", preheader: `Le lien est valable ${duree}.`, contenu, pied: { logo: false, liens: [["Aide et support", lienApp("/aide")]] } }),
+            `Bonjour ${pseudo},\n\nChoisis un nouveau mot de passe : ${lien}\nLe lien est valable ${duree}.\n\nTu n'es pas à l'origine de cette demande ? Ignore cet e-mail.`
+        );
+    }
+
+    /* ---------------------------------- Alertes ---------------------------------- */
+
+    /** Nouveaux résultats d'une alerte (canevas : Digest d'alertes). */
+    async sendAlerteDigest(to: string, motCle: string, items: ResultatAlerteEmail[], frequence: string = "quotidien") {
+        const n = items.length;
+        const sujet = `${n} ${n > 1 ? "nouveaux articles" : "nouvel article"} pour « ${motCle} »`;
+        await this.envoyer(
+            to,
+            sujet,
+            this.alerteHtml(motCle, items, frequence),
+            `${sujet} :\n\n${items.map((i) => `- ${i.titre}\n  ${i.lien}`).join("\n")}\n\nTes alertes : ${lienApp("/?vue=alertes")}`
+        );
+    }
+
+    alerteHtml(motCle: string, items: ResultatAlerteEmail[], frequence: string) {
+        const n = items.length;
+        const etiquette = frequence === "hebdomadaire" ? "Alerte hebdomadaire" : frequence === "immediat" ? "Alerte" : "Alerte quotidienne";
+        const periode = frequence === "hebdomadaire" ? "Les 7 derniers jours" : frequence === "immediat" ? "Les nouveautés" : "Les dernières 24 heures";
+        const liste = items
+            .map((it, i) => {
+                let hote = "";
+                try {
+                    hote = new URL(it.lien).hostname.replace(/^www\./, "");
+                } catch {
+                    /* lien invalide : pas de source affichée */
+                }
+                const meta = [hote, it.date ? depuis(it.date) : ""].filter(Boolean).join(" · ");
+                const resume = it.description ? it.description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
+                return `<tr><td style="padding:16px 0;${i < n - 1 ? `border-bottom:1px solid ${C.ligne};` : ""}font-family:${POLICE}">
+${meta ? `<p style="margin:0 0 4px;font-size:13px;line-height:18px;color:${C.encre3}">${esc(meta)}</p>` : ""}
+<a href="${esc(it.lien)}" style="font-size:17px;line-height:24px;font-weight:600;color:${C.encre};text-decoration:none">${esc(it.titre)}</a>
+${resume ? `<p style="margin:6px 0 0;font-size:14px;line-height:21px;color:${C.encre2}">${esc(resume.length > 180 ? `${resume.slice(0, 177)}…` : resume)}</p>` : ""}
+</td></tr>`;
+            })
+            .join("");
+        const contenu = `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td>${logo(30)}</td>
+<td align="right" style="font-family:${POLICE};font-size:14px;color:${C.encre3};text-align:right">${esc(jourLong(new Date()))}</td>
+</tr></table>
+${espace(24)}
+${encart(
+    C.sarc25,
+    `<span style="display:inline-block;background:${C.blanc};border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;color:${C.encre}">${esc(etiquette)}</span>
+${espace(14)}
+${titre(`${n} ${n > 1 ? "nouveaux articles" : "nouvel article"} pour « ${motCle} »`, { taille: 28 })}
+${paragraphe(`${periode} dans tes sources, du plus récent au plus ancien.`, { marge: "10px 0 0" })}`,
+    { padding: "28px" }
+)}
+${espace(8)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">${liste}</table>
+${espace(22)}
+${centre(bouton("Tout lire dans Sentinelle 237", lienApp("/?vue=alertes")))}
+${espace(24)}
+${encart(
+    C.groupe,
+    paragraphe(`Besoin d’une synthèse ? <a href="${esc(lienApp("/cauri"))}" style="color:${C.pri};font-weight:600;text-decoration:none">Demande à Cauri IA</a> une note sur ces articles, en Word et en PDF.`, { taille: 15 }),
+    { padding: "18px 20px", rayon: 16 }
+)}`;
+        return page({
+            titre: `Alerte « ${motCle} »`,
+            preheader: items[0]?.titre,
+            contenu,
+            pied: {
+                logo: false,
+                liens: [
+                    ["Mes alertes", lienApp("/?vue=alertes")],
+                    ["Aide et support", lienApp("/aide")],
+                ],
+                mention: `Tu reçois cet e-mail parce que tu suis le mot-clé « ${esc(motCle)} ». <a href="${esc(lienApp("/?vue=alertes"))}" style="color:${C.pri}">Changer la fréquence ou arrêter cette alerte</a>.`,
+            },
         });
     }
 
-    /** Annonce de l'équipe Sentinelle237 (envoyée depuis l'admin). */
-    async sendAnnonceEmail(to: string, pseudo: string, titre: string, message: string, lien: string | null) {
-        const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        const paragraphes = message
-            .split(/\n{2,}/)
-            .map((p) => `<p style="margin:0 0 12px;font-size:15px;line-height:22px;color:#505055">${echapper(p).replace(/\n/g, "<br>")}</p>`)
-            .join("");
-        const bouton = lien
-            ? `<p style="margin:20px 0 0"><a href="${echapper(lien)}" style="display:inline-block;padding:14px 22px;border-radius:999px;background:#4B4BA4;color:#FFFFFF;font-size:15px;font-weight:600;text-decoration:none">Ouvrir Sentinelle237</a></p>`
-            : "";
-        const corps = `
-<p style="margin:0 0 8px;font-size:15px;color:#505055">Bonjour ${echapper(pseudo)},</p>
-<h1 style="margin:0 0 12px;font-size:22px;line-height:28px;font-weight:600">${echapper(titre)}</h1>
-${paragraphes}${bouton}
-<p style="margin:24px 0 0;font-size:13px;line-height:18px;color:#737377">Tu reçois ce message parce que tu as un compte Sentinelle237.</p>`;
-        await this.transporter.sendMail({
-            from: MAIL_FROM,
+    /* --------------------------------- Annonces --------------------------------- */
+
+    /**
+     * Annonce de l'équipe (canevas : Annonce · nouveautés). Sert aussi aux notifications du support.
+     * Avec des blocs : l'en-tête pêche reprend le titre puis les blocs jusqu'au premier bouton compris ;
+     * les blocs suivants viennent après « Bonjour … ». Sans blocs : le message en paragraphes et le lien.
+     */
+    async sendAnnonceEmail(to: string, pseudo: string, titreAnnonce: string, message: string, lien: string | null, blocs?: BlocEmail[] | null) {
+        const texteBlocs = blocs?.length
+            ? blocs
+                  .map((b) => (b.type === "texte" ? b.texte : b.type === "bouton" ? `${b.texte} : ${b.lien}` : b.type === "image" ? (b.lien ?? "") : ""))
+                  .filter(Boolean)
+                  .join("\n\n")
+            : `${message}${lien ? `\n\n${lien}` : ""}`;
+        await this.envoyer(to, titreAnnonce, this.annonceHtml(pseudo, titreAnnonce, message, lien, blocs), `Bonjour ${pseudo},\n\n${titreAnnonce}\n\n${texteBlocs}`);
+    }
+
+    /** HTML d'une annonce, aussi utilisé pour l'aperçu exact dans l'admin. */
+    annonceHtml(pseudo: string, titreAnnonce: string, message: string, lien: string | null, blocs?: BlocEmail[] | null) {
+        const rendre = (b: BlocEmail, aligne: "left" | "center") => {
+            switch (b.type) {
+                case "texte":
+                    return texteEnParagraphes(b.texte, `font-size:16px;line-height:25px;color:${C.encre2};text-align:${aligne}`);
+                case "image":
+                    return `${image(b.url, b.alt, b.lien, aligne === "center" ? C.blanc : undefined)}${espace(18)}`;
+                case "bouton":
+                    return `${aligne === "center" ? centre(bouton(b.texte, b.lien)) : bouton(b.texte, b.lien)}${espace(16)}`;
+                case "separateur":
+                    return `${espace(6)}${separateur()}${espace(20)}`;
+            }
+        };
+        const bonjour = paragraphe(`Bonjour ${esc(pseudo)},`, { taille: 18, couleur: C.encre, marge: "0 0 14px" });
+
+        const liste = blocs?.length ? blocs : null;
+        let tete: BlocEmail[] = [];
+        let suite: BlocEmail[] = [];
+        if (liste) {
+            const iBouton = liste.findIndex((b) => b.type === "bouton");
+            tete = iBouton >= 0 ? liste.slice(0, iBouton + 1) : [];
+            suite = iBouton >= 0 ? liste.slice(iBouton + 1) : liste;
+        }
+
+        const enTete = encart(
+            C.peche25,
+            `${centre(logo(32))}
+${espace(22)}
+${titre(titreAnnonce, { taille: 32, align: "center" })}
+${espace(tete.length ? 22 : 6)}
+${tete.map((b) => rendre(b, "center")).join("")}`,
+            { padding: "32px 26px 22px", align: "center" }
+        );
+
+        const corps = liste
+            ? suite.length
+                ? interieur(`${bonjour}${suite.map((b) => rendre(b, "left")).join("")}`, "6px 20px 4px")
+                : ""
+            : interieur(`${bonjour}${texteEnParagraphes(message)}${lien ? `${espace(6)}${bouton("Ouvrir Sentinelle 237", lien)}` : ""}`, "6px 20px 8px");
+
+        return page({
+            titre: titreAnnonce,
+            preheader: (liste?.find((b) => b.type === "texte") as { texte?: string } | undefined)?.texte?.slice(0, 140) ?? message.slice(0, 140),
+            serre: true,
+            contenu: `${enTete}${corps ? `${espace(26)}${corps}${espace(16)}` : ""}`,
+            pied: {
+                liens: [
+                    ["Mon fil", lienApp("/")],
+                    ["Aide et support", lienApp("/aide")],
+                    ["Mon abonnement", lienApp("/abonnement")],
+                ],
+                mention: `Tu reçois cet e-mail parce que tu as un compte Sentinelle 237. <a href="${esc(lienApp("/profil/notifications"))}" style="color:${C.pri}">Gérer mes notifications</a>.`,
+            },
+        });
+    }
+
+    /* --------------------------------- Abonnement -------------------------------- */
+
+    /** Rappel automatique avant la fin de l'essai (canevas : Fin d'essai · abonnement). */
+    async sendFinEssaiEmail(
+        to: string,
+        pseudo: string,
+        info: { joursRestants: number; fin: Date; textesOfficiels: number; notes: number; plusMensuel: number; organisationParUtilisateur: number }
+    ) {
+        const jours = `${info.joursRestants} jour${info.joursRestants > 1 ? "s" : ""}`;
+        await this.envoyer(
             to,
-            subject: titre,
-            text: `Bonjour ${pseudo},\n\n${titre}\n\n${message}${lien ? `\n\n${lien}` : ""}`,
-            html: this.v3Layout(titre, corps),
+            `Plus que ${jours} d’essai sur Sentinelle 237`,
+            this.finEssaiHtml(pseudo, info),
+            `Bonjour ${pseudo},\n\nTon essai Sentinelle 237 se termine le ${dateLongue(info.fin)}.\nPlus : ${fcfa(info.plusMensuel)} par mois. Organisation : ${fcfa(info.organisationParUtilisateur)} par utilisateur et par mois.\nChoisir ma formule : ${lienApp("/abonnement")}`
+        );
+    }
+
+    finEssaiHtml(
+        pseudo: string,
+        info: { joursRestants: number; fin: Date; textesOfficiels: number; notes: number; plusMensuel: number; organisationParUtilisateur: number }
+    ) {
+        const jours = `${info.joursRestants} jour${info.joursRestants > 1 ? "s" : ""}`;
+        const carte = (fond: string, texte: string, sous: string, nom: string, pour: string, prix: string, unite: string, bord = false) =>
+            `<td width="50%" valign="top" style="padding:0 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td bgcolor="${fond}" style="background:${fond};border-radius:20px;padding:20px;${bord ? `border:1px solid ${C.ligne};` : ""}font-family:${POLICE};color:${texte}">
+<p style="margin:0;font-size:18px;font-weight:600;color:${texte}">${nom}</p>
+<p style="margin:4px 0 14px;font-size:13px;color:${sous}">${pour}</p>
+<p style="margin:0;font-size:24px;line-height:30px;font-weight:600;letter-spacing:-0.02em;color:${texte}">${prix}</p>
+<p style="margin:4px 0 0;font-size:13px;color:${sous}">${unite}</p>
+</td></tr></table></td>`;
+        const fort = (t: string) => `<strong style="color:${C.encre};font-weight:600">${t}</strong>`;
+        const prix = (n: number) => `<span style="white-space:nowrap">${fcfa(n).replace(" FCFA", "")}</span> <span style="font-size:14px;font-weight:600">FCFA</span>`;
+        const pl = (n: number, s: string) => `${n} ${s}${n > 1 ? "s" : ""}`;
+        const bilan =
+            info.textesOfficiels > 0 || info.notes > 0
+                ? `Pendant ton essai, ${info.textesOfficiels > 0 ? `Sentinelle 237 a repéré ${fort(`${pl(info.textesOfficiels, "texte")} officiel${info.textesOfficiels > 1 ? "s" : ""}`)}` : ""}${info.textesOfficiels > 0 && info.notes > 0 ? " et " : ""}${info.notes > 0 ? `Cauri IA a rédigé ${fort(pl(info.notes, "note"))} pour toi` : ""}. `
+                : "";
+        const contenu = `
+${encart(
+    C.pri,
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td bgcolor="${C.blanc}" style="background:${C.blanc};border-radius:12px;padding:6px 10px 6px 6px">${logo(24)}</td></tr></table>
+${espace(18)}
+<span style="display:inline-block;background:${C.peche};color:${C.encre};border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600">Plus que ${jours} d’essai</span>
+${espace(14)}
+${titre("Garde Cauri IA et tes revues de presse", { taille: 30, couleur: C.blanc })}
+${paragraphe(`Ton essai complet se termine le ${esc(dateLongue(info.fin))}. Choisis ta formule pour continuer sans interruption.`, { couleur: "#DCDCF0", marge: "12px 0 0" })}`,
+    { padding: "28px" }
+)}
+${espace(26)}
+${interieur(
+    `${paragraphe(`Bonjour ${esc(pseudo)},`, { taille: 18, couleur: C.encre, marge: "0 0 12px" })}
+${paragraphe(`${bilan}Après le ${esc(dateLongue(info.fin))}, tu gardes gratuitement le fil, tes sources, tes alertes et tes anciennes notes.`)}`
+)}
+${espace(22)}
+<div style="padding:0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+${carte(C.encre, C.blanc, "#B9B9C2", "Plus", "Pour une personne", prix(info.plusMensuel), "par mois")}
+${carte(C.blanc, C.encre, C.encre3, "Organisation", "Sans limite d’utilisateurs", prix(info.organisationParUtilisateur), "par utilisateur et par mois", true)}
+</tr></table></div>
+${espace(22)}
+${interieur(
+    `${paragraphe("Les deux formules comprennent", { taille: 15, couleur: C.encre, marge: "0 0 10px" })}
+${coches(["Les notes Cauri IA : synthèse, veille, revue de presse, alerte", "Les revues de presse en Word et en PDF", "Ton papier à en-tête et ta typographie"])}
+${espace(12)}
+${bouton("Choisir ma formule", lienApp("/abonnement"))}
+${paragraphe("L’équipe IE237 t’envoie le devis en FCFA, puis active ta formule.", { taille: 14, couleur: C.encre3, marge: "12px 0 0" })}`
+)}
+${espace(22)}
+<div style="padding:0 8px 8px">${encart(
+    C.sarc25,
+    paragraphe(`Une équipe à équiper ? <a href="${esc(lienApp("/aide?support=1"))}" style="color:${C.pri};font-weight:600;text-decoration:none">Écris-nous dans Aide et support</a> avec le nombre d’utilisateurs.`, { taille: 15 }),
+    { padding: "18px 20px", rayon: 16 }
+)}</div>`;
+        return page({
+            titre: "Fin de ton essai",
+            preheader: `Ton essai se termine le ${dateLongue(info.fin)}.`,
+            serre: true,
+            contenu,
+            pied: {
+                liens: [
+                    ["Mon abonnement", lienApp("/abonnement")],
+                    ["Aide et support", lienApp("/aide")],
+                ],
+                mention: "Tu reçois cet e-mail parce que ton essai Sentinelle 237 se termine bientôt.",
+            },
         });
     }
 }

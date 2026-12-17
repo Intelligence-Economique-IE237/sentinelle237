@@ -12,7 +12,7 @@ import { RechercheAvanceeRoutes } from "./RechercheAvanceeRoutes";
 import { MLRoutes } from "./MLRoutes";
 import { RevueRoutes } from "./RevueRoutes";
 import { CauriRoutes } from "./CauriRoutes";
-import { AnnonceRoutes } from "./AnnonceRoutes";
+import { AnnonceRoutes, ImagesPubliquesRoutes } from "./AnnonceRoutes";
 import { SupportRoutes } from "./SupportRoutes";
 import { AbonnementRoutes } from "./AbonnementRoutes";
 import { PushRoutes } from "./PushRoutes";
@@ -24,6 +24,8 @@ const router = Router();
 const authMiddleware = new Auth();
 
 router.use("/auth", AuthRoutes);
+// Public : images insérées dans les e-mails d'annonce
+router.use("/images", ImagesPubliquesRoutes);
 router.use("/users", authMiddleware.verifyToken, UserRoutes);
 router.use("/totp", authMiddleware.verifyToken, TotpRoutes);
 router.use("/flux", authMiddleware.verifyToken, FluxRoutes);

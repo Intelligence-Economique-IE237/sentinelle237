@@ -59,3 +59,15 @@ export const uploadAvatar = multer({
     },
     limits: { fileSize: 10 * 1024 * 1024, files: 1 },
 });
+
+/** Image d'une annonce par e-mail : JPG, PNG ou WebP, 5 Mo au plus, recompressée ensuite par sharp. */
+export const IMAGE_ANNONCE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export const uploadImageAnnonce = multer({
+    storage: multer.memoryStorage(),
+    fileFilter: (_req, file, cb) => {
+        if (!IMAGE_ANNONCE_MIME_TYPES.includes(file.mimetype)) return cb(new Error("Formats acceptés : JPG, PNG ou WebP"));
+        cb(null, true);
+    },
+    limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+});

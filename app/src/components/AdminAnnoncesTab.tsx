@@ -3,7 +3,9 @@ import { Bell, Mail, Megaphone, Smartphone, Trash2 } from "lucide-react"
 import { toast } from "@/components/mira/toast-manager"
 import { MButton, MCard, MCardHeader, MDialog, MField, MHero, MInput, MPill, MSelect, MSkeleton, MSwitch, MTextarea } from "@/components/mira/mira"
 import { useCachedFetch } from "@/hooks/useCachedFetch"
-import { apercuAnnonce, envoyerAnnonce, getAnnoncesAdmin, supprimerAnnonce, type Annonce, type DemandeAnnonce } from "@/lib/api/admin"
+import { apercuAnnonce, envoyerAnnonce, getAnnoncesAdmin, supprimerAnnonce, type Annonce, type BlocAnnonce, type DemandeAnnonce } from "@/lib/api/admin"
+import { ApercuEmail, EditeurBlocsEmail } from "@/components/admin/EditeurBlocsEmail"
+import { blocValide } from "@/lib/blocsAnnonce"
 import { ApiError } from "@/lib/api/client"
 import { REGIONS } from "@/lib/zones"
 import { cn } from "@/lib/utils"
@@ -35,6 +37,7 @@ export function AdminAnnoncesTab() {
   const [dansApp, setDansApp] = useState(true)
   const [push, setPush] = useState(true)
   const [email, setEmail] = useState(false)
+  const [blocs, setBlocs] = useState<BlocAnnonce[]>([])
   const [apercu, setApercu] = useState<{ utilisateurs: number; avecPush: number } | null>(null)
   const [confirmer, setConfirmer] = useState(false)
   const [envoi, setEnvoi] = useState<"essai" | "vrai" | null>(null)
@@ -60,7 +63,18 @@ export function AdminAnnoncesTab() {
   }, [enCours, refresh])
 
   const lien = choixLien === "autre" ? lienAutre.trim() : choixLien
-  const valide = titre.trim().length >= 3 && message.trim().length >= 3 && (dansApp || push || email) && (choixLien !== "autre" || /^https:\/\//.test(lien))
+  const blocsOk = !email || blocs.every(blocValide)
+  const valide = titre.trim().length >= 3 && message.trim().length >= 3 && (dansApp || push || email) && (choixLien !== "autre" || /^https:\/\//.test(lien)) && blocsOk
+
+  /** À l'activation de l'e-mail, le contenu part du message et du lien déjà saisis. */
+  function basculerEmail(v: boolean) {
+    setEmail(v)
+    if (v && blocs.length === 0) {
+      const depart: BlocAnnonce[] = [{ type: "texte", texte: message }]
+      if (lien) depart.push({ type: "bouton", texte: "Découvrir", lien })
+      setBlocs(depart)
+    }
+  }
   const demande = (test: boolean): DemandeAnnonce => ({
     titre: titre.trim(),
     message: message.trim(),
@@ -69,6 +83,7 @@ export function AdminAnnoncesTab() {
     dans_app: dansApp,
     push,
     email,
+    blocs: email ? blocs : null,
     test,
   })
 
@@ -90,6 +105,8 @@ export function AdminAnnoncesTab() {
         setMessage("")
         setChoixLien("")
         setLienAutre("")
+        setBlocs([])
+        setEmail(false)
         setConfirmer(false)
         refresh()
       }
@@ -121,14 +138,14 @@ export function AdminAnnoncesTab() {
         ]}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className={cn("grid gap-6", email ? "xl:grid-cols-[minmax(0,1fr)_420px]" : "lg:grid-cols-[minmax(0,1fr)_360px]")}>
         <MCard>
           <MCardHeader title="Nouvelle annonce" subtitle="Sois bref : le push n’affiche que le début du message." />
           <div className="mt-5 flex flex-col gap-4">
             <MField label={`Titre · ${titre.length}/80`} htmlFor="an-titre">
               <MInput id="an-titre" value={titre} maxLength={80} onChange={(e) => setTitre(e.target.value)} placeholder="Nouveau : les textes officiels dans ton fil" />
             </MField>
-            <MField label={`Message · ${message.length}/1000`} htmlFor="an-message">
+            <MField label={email ? `Message court (bandeau et notification) · ${message.length}/1000` : `Message · ${message.length}/1000`} htmlFor="an-message">
               <MTextarea
                 id="an-message"
                 value={message}
@@ -169,9 +186,22 @@ export function AdminAnnoncesTab() {
                 label="E-mail"
                 aide="À réserver aux annonces importantes : chaque compte reçoit un e-mail."
                 checked={email}
-                onChange={setEmail}
+                onChange={basculerEmail}
               />
             </fieldset>
+
+            {email && (
+              <div className="flex flex-col gap-3 border-t border-ligne pt-4">
+                <div>
+                  <p className="ty-hl">Contenu de l’e-mail</p>
+                  <p className="ty-foot text-encre2">
+                    L’en-tête reprend le titre, puis les blocs jusqu’au premier bouton. La suite vient après « Bonjour … ».
+                  </p>
+                </div>
+                <EditeurBlocsEmail blocs={blocs} onChange={setBlocs} />
+                {!blocsOk && <p className="ty-foot text-err">Complète ou retire les blocs vides : texte, image envoyée, bouton avec un lien (/cauri ou https://…).</p>}
+              </div>
+            )}
 
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
               <MButton variant="white" disabled={!valide || envoi !== null || (!push && !email)} onClick={() => void envoyer(true)}>
@@ -184,7 +214,8 @@ export function AdminAnnoncesTab() {
           </div>
         </MCard>
 
-        <aside className="flex flex-col gap-3 lg:sticky lg:top-8 lg:self-start">
+        <aside className={cn("flex flex-col gap-3", email ? "xl:self-start" : "lg:sticky lg:top-8 lg:self-start")}>
+          {email && <ApercuEmail titre={titre} message={message} lien={lien || null} blocs={blocs} />}
           <p className="ty-foot text-encre2">Aperçu dans l’app</p>
           <BandeauApercu titre={titre || "Titre de l’annonce"} message={message || "Le message apparaît ici."} lien={!!lien} />
           <p className="ty-foot text-encre2">Aperçu de la notification</p>
