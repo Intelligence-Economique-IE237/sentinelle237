@@ -18,6 +18,7 @@ import {
 import { Marque } from "@/components/v3/ui"
 import OrbiteSources from "@/components/ui/orbite-sources"
 import { cn } from "@/lib/utils"
+import { TARIFS, fcfa } from "@/lib/tarifs"
 
 /**
  * Images de la landing.
@@ -40,8 +41,6 @@ const IMAGES = {
 /** Section Tarifs et lien « Tarifs » du menu : masqués tant que la tarification n'est pas arrêtée. Passer à true pour les afficher. */
 const AFFICHER_TARIFS = true
 
-/** Prix de l'offre Organisation (décidés dans la feuille de route). */
-const PRIX = { mois: "49 200", an: "492 000" }
 
 /** Affiche l'image si le fichier existe, sinon l'illustration de repli. */
 function Visuel({ src, alt, className, children }: { src: string; alt: string; className?: string; children: ReactNode }) {
@@ -526,7 +525,6 @@ function PourQui() {
 }
 
 function Tarifs() {
-  const [annuel, setAnnuel] = useState(false)
   const offres = [
     {
       nom: "Découverte",
@@ -541,20 +539,30 @@ function Tarifs() {
     {
       nom: "Essai complet",
       etiquette: "Pour commencer",
-      prix: "14 jours",
+      prix: `${TARIFS.essaiJours} jours`,
       unite: "offerts",
-      texte: "Tout Sentinelle 237, sans carte bancaire.",
-      points: ["Tout Découverte", "Notes Cauri IA, 4 types", "Revues de presse Word et PDF", "Votre papier à en-tête", "Choix de la typographie"],
+      texte: "Tout Plus, sans carte bancaire.",
+      points: ["Toutes les fonctions de Plus", "Aucun engagement", "Le fil reste gratuit ensuite"],
       bouton: "Commencer l’essai",
+      mis: false,
+    },
+    {
+      nom: "Plus",
+      etiquette: "Pour une personne",
+      prix: fcfa(TARIFS.plusMensuel),
+      unite: "/mois",
+      texte: "Toute la veille et Cauri IA pour vous.",
+      points: ["Tout Découverte", "Notes Cauri IA, 4 types", "Revues de presse Word et PDF", "Votre papier à en-tête", "Choix de la typographie"],
+      bouton: "Commencer par l’essai",
       mis: true,
     },
     {
       nom: "Organisation",
-      etiquette: "5 utilisateurs",
-      prix: `${annuel ? PRIX.an : PRIX.mois} FCFA`,
-      unite: annuel ? "/an" : "/mois",
-      texte: annuel ? "Deux mois offerts par rapport au mensuel." : "Pour une équipe de veille ou une direction.",
-      points: ["Tout l’essai complet, sans limite de durée", "5 comptes utilisateurs", "Devis en FCFA"],
+      etiquette: "Sans limite d’utilisateurs",
+      prix: fcfa(TARIFS.organisationParUtilisateur),
+      unite: "/utilisateur/mois",
+      texte: "Pour une équipe de veille ou une direction.",
+      points: ["Tout Plus, pour chaque membre", "Autant d’utilisateurs que nécessaire", "Une seule facture, devis en FCFA", "Comptes gérés par l’équipe IE237"],
       bouton: "Commencer par l’essai",
       mis: false,
     },
@@ -562,31 +570,17 @@ function Tarifs() {
   return (
     <section id="tarifs" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 py-20 md:px-8">
       <TitreSection centre pastille="Tarifs" titre="Une offre simple, en FCFA" />
-      <div className="mt-6 flex items-center justify-center gap-3 text-[15px]">
-        <span className={cn(!annuel ? "font-semibold text-encre" : "text-encre2")}>Mensuel</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={annuel}
-          aria-label="Afficher le prix annuel"
-          onClick={() => setAnnuel((a) => !a)}
-          className={cn("relative h-7 w-12 cursor-pointer rounded-full transition-colors", annuel ? "bg-pri" : "bg-ligne")}
-        >
-          <span className={cn("absolute top-1 size-5 rounded-full bg-white transition-all", annuel ? "left-6" : "left-1")} />
-        </button>
-        <span className={cn(annuel ? "font-semibold text-encre" : "text-encre2")}>Annuel</span>
-      </div>
 
-      <div className="mt-12 grid gap-4 lg:grid-cols-3">
+      <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {offres.map((o) => (
           <article key={o.nom} className={cn("flex flex-col rounded-[24px] p-6", o.mis ? "bg-encre text-white" : "bg-white ring-1 ring-ligne")}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-[18px] font-semibold">{o.nom}</h3>
+            <h3 className="text-[18px] font-semibold">{o.nom}</h3>
+            <div className="mt-2">
               <Pastille sombre={o.mis}>{o.etiquette}</Pastille>
             </div>
-            <p className="mt-6 flex items-baseline gap-1.5">
-              <span className="text-[38px] leading-none font-medium tracking-[-0.02em]">{o.prix}</span>
-              <span className={cn("text-[15px]", o.mis ? "text-white/70" : "text-encre2")}>{o.unite}</span>
+            <p className="mt-6 flex flex-wrap items-baseline gap-x-1.5">
+              <span className="text-[30px] leading-none font-medium tracking-[-0.02em]">{o.prix}</span>
+              <span className={cn("text-[14px]", o.mis ? "text-white/70" : "text-encre2")}>{o.unite}</span>
             </p>
             <p className={cn("mt-3 text-[15px]", o.mis ? "text-white/75" : "text-encre2")}>{o.texte}</p>
             <ul className={cn("mt-6 flex-1 space-y-3 border-t pt-6 text-[15px]", o.mis ? "border-white/15" : "border-ligne")}>
@@ -602,6 +596,9 @@ function Tarifs() {
           </article>
         ))}
       </div>
+      <p className="mt-6 text-center text-[14px] text-encre2">
+        Prix mensuels en FCFA. Après l’essai, l’abonnement se demande depuis l’application et l’équipe IE237 l’active.
+      </p>
     </section>
   )
 }

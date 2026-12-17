@@ -1,6 +1,6 @@
 import { useRef, useState } from "react"
 import { Link, Navigate, useSearchParams } from "react-router-dom"
-import { ArrowLeft, Bell, Brain, LayoutDashboard, LifeBuoy, Rss, Sparkles, Tag, Users } from "lucide-react"
+import { ArrowLeft, Bell, Brain, Building2, LayoutDashboard, LifeBuoy, Rss, Sparkles, Tag, Users } from "lucide-react"
 import { AdminUsersTab } from "@/components/AdminUsersTab"
 import { AdminFluxTab } from "@/components/AdminFluxTab"
 import { AdminCategoriesTab } from "@/components/AdminCategoriesTab"
@@ -8,17 +8,19 @@ import { AdminMLTab } from "@/components/AdminMLTab"
 import { AdminRecoTab } from "@/components/AdminRecoTab"
 import { AdminAnnoncesTab } from "@/components/AdminAnnoncesTab"
 import { AdminSupportTab } from "@/components/AdminSupportTab"
+import { AdminOrganisationsTab } from "@/components/AdminOrganisationsTab"
 import { AdminVueEnsemble } from "@/components/v3/AdminVueEnsemble"
 import { Avatar } from "@/components/v3/Avatar"
 import { useAuth } from "@/context/AuthContext"
 import { useScrollReveal } from "@/hooks/useScrollReveal"
 import { cn } from "@/lib/utils"
 
-export type AdminView = "overview" | "users" | "flux" | "notifications" | "support" | "categories" | "reco" | "ml"
+export type AdminView = "overview" | "users" | "organisations" | "flux" | "notifications" | "support" | "categories" | "reco" | "ml"
 
 const NAV: { view: AdminView; label: string; icon: typeof LayoutDashboard }[] = [
   { view: "overview", label: "Vue d’ensemble", icon: LayoutDashboard },
   { view: "users", label: "Utilisateurs", icon: Users },
+  { view: "organisations", label: "Organisations", icon: Building2 },
   { view: "flux", label: "Flux", icon: Rss },
   { view: "notifications", label: "Notifications", icon: Bell },
   { view: "support", label: "Support", icon: LifeBuoy },
@@ -119,6 +121,7 @@ export default function Admin() {
         <main className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-5 pt-6 pb-16 sm:px-6 md:px-8 lg:px-10 lg:pt-8">
           {selected === "overview" && <AdminVueEnsemble onVoirFlux={() => setSelected("flux")} />}
           {selected === "users" && <AdminUsersTab />}
+          {selected === "organisations" && <AdminOrganisationsTab />}
           {selected === "flux" && <AdminFluxTab />}
           {selected === "notifications" && <AdminAnnoncesTab />}
           {selected === "support" && <AdminSupportTab />}

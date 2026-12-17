@@ -6,6 +6,8 @@ import { MainLayout } from "@/components/app/MainLayout"
 import { Bouton, Champ, Message, Selecteur, Spinner } from "@/components/v3/ui"
 import { messageErreur } from "@/components/v3/erreurs"
 import { Typographie } from "@/components/v3/Typographie"
+import { BandeauAbonnement } from "@/components/v3/BandeauAbonnement"
+import { useAbonnement } from "@/hooks/useAbonnement"
 import { toast } from "@/components/mira/toast-manager"
 import { useCachedFetch } from "@/hooks/useCachedFetch"
 import { getDossiers } from "@/lib/api/dossiers"
@@ -90,6 +92,7 @@ export default function Cauri() {
   const fichierRef = useRef<HTMLInputElement>(null)
   const modelesRef = useRef<HTMLElement>(null)
 
+  const { etat: abonnement, premium } = useAbonnement()
   const { data: feeds } = useCachedFetch<Flux[]>("feeds", getMyFluxes, 2 * 60 * 1000)
   const { data: dossiers } = useCachedFetch<Dossier[]>("dossiers", getDossiers, 2 * 60 * 1000)
 
@@ -268,6 +271,7 @@ export default function Cauri() {
       <div className="mx-auto w-full max-w-[720px]">
         <h1 className="pt-1 ty-lt">Cauri IA</h1>
         <p className="mt-1 ty-sub text-encre2">Tes notes rédigées à partir de tes sources, dans la forme de tes modèles.</p>
+        <BandeauAbonnement etat={abonnement} />
 
         <form onSubmit={rediger} noValidate>
           <p className="mt-5 ty-foot text-encre2">Type de document</p>
@@ -421,11 +425,11 @@ export default function Cauri() {
             </div>
           )}
           {estRevue ? (
-            <Bouton type="submit" className="mt-5" disabled={!modeleChoisi} chargement={generation}>
+            <Bouton type="submit" className="mt-5" disabled={!modeleChoisi || !premium} chargement={generation}>
               {generation ? "Rédaction…" : "Rédiger la revue de presse"}
             </Bouton>
           ) : (
-            <Bouton type="submit" className="mt-5" chargement={demande}>
+            <Bouton type="submit" className="mt-5" disabled={!premium} chargement={demande}>
               Demander à Cauri
             </Bouton>
           )}

@@ -4,6 +4,7 @@ import ValidateRequest from "../middlewares/ValidateRequest";
 import { uploadModele } from "../middlewares/upload";
 import { genererRevueSchema } from "../validations/RevueValidations";
 import { HttpException } from "../utils/HttpExceptions";
+import { exigerPremium } from "../services/AbonnementService";
 
 const router = Router();
 const revueController = new RevueController();
@@ -22,10 +23,10 @@ const recevoirModele = (req: Request, res: Response, next: NextFunction) =>
     });
 
 router
-    .post("/templates", recevoirModele, revueController.uploadTemplate.bind(revueController))
+    .post("/templates", exigerPremium, recevoirModele, revueController.uploadTemplate.bind(revueController))
     .get("/templates", revueController.getMesTemplates.bind(revueController))
     .delete("/templates/:id", revueController.supprimerTemplate.bind(revueController))
-    .post("/generer", ValidateRequest(genererRevueSchema), revueController.genererRevue.bind(revueController))
+    .post("/generer", exigerPremium, ValidateRequest(genererRevueSchema), revueController.genererRevue.bind(revueController))
     .get("/", revueController.getMesRevues.bind(revueController))
     .get("/:id/telecharger", revueController.telecharger.bind(revueController));
 

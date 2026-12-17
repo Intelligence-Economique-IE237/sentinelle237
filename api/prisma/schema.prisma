@@ -11,9 +11,27 @@ enum Role {
   admin
 }
 
+/// Formule de l'abonné. community = Découverte (gratuite) ; entreprise = ancienne valeur, traitée comme organisation.
 enum Offre {
   community
   entreprise
+  essai
+  plus
+  organisation
+}
+
+/// Organisation abonnée : facturée par utilisateur, sans limite de membres.
+model Organisation {
+  id_organisation String    @id @default(uuid())
+  nom             String
+  /// Fin de la période payée ; null = sans date de fin
+  abonnement_fin  DateTime?
+  notes           String?
+  membres         User[]    @relation("OrganisationMembres")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("organisations")
 }
 
 model User {
@@ -46,6 +64,11 @@ model User {
   // Dernière réinitialisation du mot de passe : les sessions ouvertes avant sont refusées
   password_changed_at             DateTime?
   offre                           Offre     @default(community)
+  /// Fin de l'essai ou de la période payée (Plus) ; null = sans date de fin
+  offre_fin                       DateTime?
+  /// Organisation abonnée dont le compte est membre (formule organisation)
+  organisation_id                 String?
+  organisationAbonnee             Organisation? @relation("OrganisationMembres", fields: [organisation_id], references: [id_organisation], onDelete: SetNull)
   // Parcours d'accueil et visite guidée (null = pas encore fait)
   onboarding_termine_at           DateTime?
   tutoriel_termine_at             DateTime?
@@ -68,6 +91,8 @@ model User {
   updatedAt DateTime @updatedAt
 
   notesCauri NoteCauri[]
+
+  @@index([organisation_id])
   @@map("users")
 }
 

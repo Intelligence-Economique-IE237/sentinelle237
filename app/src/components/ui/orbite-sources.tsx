@@ -45,7 +45,7 @@ const ORBITES: { taille: string; duree: number; elements: Element[] }[] = [
       { cle: "dgi", nom: "Direction générale des impôts", sigle: "DGI", logo: "dgi", angle: 0 },
       { cle: "art", nom: "Agence de régulation des télécommunications", sigle: "ART", logo: "art", angle: 72 },
       { cle: "armp", nom: "Agence de régulation des marchés publics", sigle: "ARMP", logo: "armp", angle: 144 },
-      { cle: "dgb", nom: "Direction générale du budget", sigle: "DGB", logo: "dgb", angle: 216 },
+      { cle: "pad", nom: "Port Autonome de Douala", sigle: "PAD", logo: "pad", angle: 216 },
     ],
   },
 ]

@@ -5,6 +5,7 @@ import Auth from "../middlewares/Auth";
 import CauriController from "../controllers/CauriController";
 import ValidateRequest from "../middlewares/ValidateRequest";
 import { demanderNoteSchema } from "../validations/CauriValidations";
+import { exigerPremium } from "../services/AbonnementService";
 
 const router = Router();
 const cauri = new CauriController();
@@ -23,7 +24,7 @@ const limiteDemandes = rateLimit({
 router
     .get("/etat", cauri.etat)
     .get("/admin/etat", auth.verifyRoles([Role.admin]), cauri.etatAdmin)
-    .post("/notes", limiteDemandes, ValidateRequest(demanderNoteSchema), cauri.demander)
+    .post("/notes", exigerPremium, limiteDemandes, ValidateRequest(demanderNoteSchema), cauri.demander)
     .get("/notes", cauri.lister)
     .get("/notes/:id", cauri.une)
     .get("/notes/:id/telecharger", cauri.telecharger)

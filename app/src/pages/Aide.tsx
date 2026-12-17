@@ -60,6 +60,10 @@ const FAQ: { theme: string; questions: { q: string; r: string }[] }[] = [
     theme: "Compte",
     questions: [
       {
+        q: "Combien coûte Sentinelle 237 ?",
+        r: "Le fil et tes sources sont gratuits. Les 14 premiers jours, tout est offert. Ensuite, Cauri IA et les revues de presse demandent un abonnement : Plus à 20 000 FCFA par mois pour une personne, ou Organisation à 15 000 FCFA par utilisateur et par mois, sans limite d’utilisateurs. Demande-le dans Profil › Mon abonnement : l’équipe t’envoie le devis puis active ta formule.",
+      },
+      {
         q: "Comment changer ma photo de profil ?",
         r: "Profil › Modifier mon profil, puis appuie sur ta photo. Elle est recadrée et ses données de localisation sont retirées.",
       },
