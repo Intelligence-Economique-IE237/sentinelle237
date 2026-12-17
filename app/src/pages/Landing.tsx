@@ -165,7 +165,7 @@ function FenetreBureau({ className }: { className?: string }) {
         <span className="size-3 rounded-full bg-ligne" />
         <span className="mx-auto rounded-full bg-white px-4 py-1 text-[12px] text-encre3">sentinelle237.iecameroun.cm</span>
       </div>
-      <Visuel src={IMAGES.bureau} alt="Le fil Pour toi de Sentinelle237 sur ordinateur" className="block w-full">
+      <Visuel src={IMAGES.bureau} alt="Le fil Pour toi de Sentinelle 237 sur ordinateur" className="block w-full">
         <div className="aspect-[16/10] bg-groupe" />
       </Visuel>
     </div>
@@ -187,7 +187,7 @@ function Navigation() {
   return (
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md">
       <div className="mx-auto flex h-[72px] max-w-[1200px] items-center gap-6 px-5 md:px-8">
-        <Link to="/" aria-label="Sentinelle237, accueil">
+        <Link to="/" aria-label="Sentinelle 237, accueil">
           <Marque />
         </Link>
         <nav className="mx-auto hidden items-center gap-8 text-[15px] text-encre2 lg:flex">
@@ -232,7 +232,7 @@ function Hero() {
   return (
     <section className="mx-auto max-w-[1200px] px-5 pt-12 pb-20 md:px-8 lg:pt-20">
       <div className="mx-auto max-w-[820px] text-center">
-        <Pastille>Veille informationnelle · du Cameroun, de la CEMAC et du reste du monde</Pastille>
+        <Pastille>La veille informationnelle du Cameroun, de la CEMAC et du reste du monde</Pastille>
         <h1 className="mt-5 text-[42px] leading-[1.05] font-medium tracking-[-0.03em] text-encre md:text-[68px]">
           L’information stratégique dispersée, rassemblée dans un seul fil
         </h1>
@@ -252,7 +252,7 @@ function Hero() {
       <div className="relative mx-auto mt-14 max-w-[1080px] lg:pr-16">
         <FenetreBureau />
         <Telephone className="absolute -right-2 -bottom-10 hidden h-[420px] w-[206px] md:block">
-          <EcranTelephone src={IMAGES.accueil} alt="L’accueil de Sentinelle237 sur téléphone" />
+          <EcranTelephone src={IMAGES.accueil} alt="L’accueil de Sentinelle 237 sur téléphone" />
         </Telephone>
       </div>
     </section>
@@ -267,7 +267,7 @@ function Sources() {
           centre
           pastille="Sources"
           titre="Toutes vos sources, dans un seul fil"
-          texte="Flux RSS, pages officielles sans RSS, PDF des régulateurs, appels d’offres, presse camerounaise : Sentinelle237 les surveille et range chaque nouveauté dans votre fil."
+          texte="Flux RSS, pages officielles sans RSS, PDF des régulateurs, appels d’offres, presse camerounaise : Sentinelle 237 les surveille et range chaque nouveauté dans votre fil."
         />
       </div>
       <div className="mt-10">
@@ -339,7 +339,7 @@ function Fonctionnalites() {
         <CarteFonction
           icone={<ShieldCheck className="size-5" />}
           titre="Une IA qui reste au Cameroun"
-          texte="Cauri IA tourne sur le serveur de Sentinelle237. Vos sources et vos notes ne passent par aucun service d’IA externe."
+          texte="Cauri IA tourne sur le serveur de Sentinelle 237. Vos sources et vos notes ne passent par aucun service d’IA externe."
         />
       </div>
     </section>
@@ -396,7 +396,7 @@ function Plateforme() {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-[20px] bg-groupe p-6">
-              <h3 className="text-[17px] font-semibold text-encre">Ce que Sentinelle237 suit</h3>
+              <h3 className="text-[17px] font-semibold text-encre">Ce que Sentinelle 237 suit</h3>
               <ul className="mt-4 space-y-2.5 text-[14px] text-encre">
                 {[
                   ["Textes officiels et régulateurs", "bg-pri"],
@@ -445,7 +445,7 @@ function APropos() {
             <span className="text-encre3">Nous avons construit l’outil qui manquait aux équipes de veille.</span>
           </p>
           <p className="mt-6 text-[16px] leading-relaxed text-encre2">
-            Sentinelle237 est conçu à Yaoundé et édité par le Think-Do Tank Intelligence Économique 237. Les sources sont
+            Sentinelle 237 est conçu à Yaoundé et édité par le Think-Do Tank Intelligence Économique 237. Les sources sont
             choisies et vérifiées par notre équipe, et Cauri IA fonctionne sur notre propre serveur.
           </p>
           <BoutonFleche to="/signup" className="mt-8 self-start">
@@ -460,7 +460,7 @@ function APropos() {
 function Chiffres() {
   return (
     <section className="mx-auto max-w-[1200px] px-5 py-20 text-center md:px-8">
-      <h3 className="text-[20px] font-semibold text-encre">Sentinelle237 en quelques chiffres</h3>
+      <h3 className="text-[20px] font-semibold text-encre">Sentinelle 237 en quelques chiffres</h3>
       <dl className="mt-8 grid grid-cols-2 gap-8 md:grid-cols-4">
         {[
           ["14", "jours d’essai complet offerts"],
@@ -543,7 +543,7 @@ function Tarifs() {
       etiquette: "Pour commencer",
       prix: "14 jours",
       unite: "offerts",
-      texte: "Tout Sentinelle237, sans carte bancaire.",
+      texte: "Tout Sentinelle 237, sans carte bancaire.",
       points: ["Tout Découverte", "Notes Cauri IA, 4 types", "Revues de presse Word et PDF", "Votre papier à en-tête", "Choix de la typographie"],
       bouton: "Commencer l’essai",
       mis: true,
@@ -613,7 +613,7 @@ function AppelFinal() {
         {/* Téléphone : sous le texte sur mobile (coupé par le bas de la carte), à gauche et qui dépasse en haut sur ordinateur */}
         <div className="relative order-2 h-[300px] md:h-[380px] lg:order-1">
           <Telephone className="absolute top-4 left-1/2 h-[460px] w-[224px] -translate-x-1/2 -rotate-[6deg] md:h-[540px] md:w-[262px] lg:-top-20">
-            <EcranTelephone src={IMAGES.accueil} alt="L’accueil de Sentinelle237 sur téléphone" />
+            <EcranTelephone src={IMAGES.accueil} alt="L’accueil de Sentinelle 237 sur téléphone" />
           </Telephone>
         </div>
         <div className="order-1 px-6 pt-10 md:px-12 lg:order-2 lg:py-16">
@@ -708,7 +708,7 @@ export default function Landing() {
     const sombre = racine.classList.contains("v2-dark")
     racine.classList.remove("v2-dark")
     const titre = document.title
-    document.title = "Sentinelle237 · Veille informationnelle du Cameroun, de la CEMAC et du reste du monde"
+    document.title = "Sentinelle 237 · Veille informationnelle du Cameroun, de la CEMAC et du reste du monde"
     return () => {
       if (sombre) racine.classList.add("v2-dark")
       document.title = titre
