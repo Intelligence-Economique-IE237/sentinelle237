@@ -66,6 +66,8 @@ model User {
   offre                           Offre     @default(community)
   /// Fin de l'essai ou de la période payée (Plus) ; null = sans date de fin
   offre_fin                       DateTime?
+  /// Rappel de fin d'essai déjà envoyé (une fois par essai)
+  rappel_essai_at                 DateTime?
   /// Organisation abonnée dont le compte est membre (formule organisation)
   organisation_id                 String?
   organisationAbonnee             Organisation? @relation("OrganisationMembres", fields: [organisation_id], references: [id_organisation], onDelete: SetNull)
@@ -578,6 +580,8 @@ model Annonce {
   dans_app      Boolean      @default(true)
   push          Boolean      @default(true)
   email         Boolean      @default(false)
+  /// Contenu de l'e-mail en blocs (texte, image, bouton, séparateur) ; vide = le message seul
+  blocs         Json?
   /// en_cours, terminee
   statut        String       @default("en_cours")
   destinataires Int          @default(0)
@@ -634,4 +638,20 @@ model SupportMessage {
 
   @@index([fil_id, createdAt])
   @@map("support_messages")
+}
+
+/// Image insérée dans une annonce par e-mail : réencodée en JPEG (1200 px de large au plus) et servie publiquement
+model AnnonceImage {
+  id_image  String   @id @default(uuid())
+  donnees   Bytes
+  type      String   @default("image/jpeg")
+  largeur   Int
+  hauteur   Int
+  taille    Int
+  nom       String?
+  auteur_id String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("annonce_images")
 }

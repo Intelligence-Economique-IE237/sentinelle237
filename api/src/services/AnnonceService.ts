@@ -9,8 +9,9 @@ import { Prisma } from "@prisma/client";
 import { db } from "../config/db";
 import { HttpException } from "../utils/HttpExceptions";
 import { getFrontendUrl } from "../utils/frontendUrl";
+import sharp, { type Metadata, type Sharp } from "sharp";
 import PushService from "./PushService";
-import { MailService } from "./MailService";
+import { MailService, type BlocEmail } from "./MailService";
 
 export type DemandeAnnonce = {
     titre: string;
@@ -20,6 +21,8 @@ export type DemandeAnnonce = {
     dans_app: boolean;
     push: boolean;
     email: boolean;
+    /** Contenu de l'e-mail en blocs ; vide = le message seul */
+    blocs?: BlocEmail[] | null;
     /** Envoi d'essai à l'admin seul : rien n'est enregistré dans l'historique */
     test?: boolean;
 };
@@ -38,6 +41,19 @@ function filtreAudience(audience: string): Prisma.UserWhereInput {
 function lienAbsolu(lien: string | null | undefined) {
     if (!lien) return null;
     return lien.startsWith("/") ? `${getFrontendUrl()}${lien}` : lien;
+}
+
+/** Blocs prêts pour l'e-mail : liens de l'app rendus absolus, blocs vides retirés. */
+function blocsPourEmail(blocs: unknown): BlocEmail[] | null {
+    if (!Array.isArray(blocs) || blocs.length === 0) return null;
+    const sortie: BlocEmail[] = [];
+    for (const b of blocs as BlocEmail[]) {
+        if (b.type === "texte" && b.texte?.trim()) sortie.push({ type: "texte", texte: b.texte });
+        else if (b.type === "image" && b.url) sortie.push({ type: "image", url: b.url, alt: b.alt ?? "", lien: lienAbsolu(b.lien) });
+        else if (b.type === "bouton" && b.texte && b.lien) sortie.push({ type: "bouton", texte: b.texte, lien: lienAbsolu(b.lien) as string });
+        else if (b.type === "separateur") sortie.push({ type: "separateur" });
+    }
+    return sortie.length ? sortie : null;
 }
 
 /** Envoie à une liste par paquets, sans bloquer le serveur. */
@@ -71,7 +87,7 @@ export class AnnonceService {
             if (d.push) r.push = await push.sendToUser(admin.id_user, null, { title: `[Essai] ${d.titre}`, body: d.message.slice(0, 180), url: d.lien ?? "/", tag: "annonce-essai" });
             if (d.email) {
                 try {
-                    await mail.sendAnnonceEmail(admin.mail, admin.pseudo, `[Essai] ${d.titre}`, d.message, lienAbsolu(d.lien));
+                    await mail.sendAnnonceEmail(admin.mail, admin.pseudo, `[Essai] ${d.titre}`, d.message, lienAbsolu(d.lien), blocsPourEmail(d.blocs));
                     r.email = 1;
                 } catch (e) {
                     console.error("[annonces] e-mail d'essai :", e);
@@ -90,6 +106,7 @@ export class AnnonceService {
                 dans_app: d.dans_app,
                 push: d.push,
                 email: d.email,
+                blocs: d.email && d.blocs?.length ? (d.blocs as Prisma.InputJsonValue) : Prisma.JsonNull,
                 auteur_id: adminId,
                 statut: d.push || d.email ? "en_cours" : "terminee",
                 destinataires: await db.user.count({ where: filtreAudience(d.audience) }),
@@ -114,9 +131,10 @@ export class AnnonceService {
             if (a.email) {
                 const users = await db.user.findMany({ where, select: { mail: true, pseudo: true } });
                 const lien = lienAbsolu(a.lien);
+                const blocs = blocsPourEmail(a.blocs);
                 // Paquets de 5 : le serveur d'envoi limite souvent le débit
                 const n = await parPaquets(users, 5, async (u) => {
-                    await mail.sendAnnonceEmail(u.mail, u.pseudo, a.titre, a.message, lien);
+                    await mail.sendAnnonceEmail(u.mail, u.pseudo, a.titre, a.message, lien, blocs);
                     return true;
                 });
                 await db.annonce.update({ where: { id_annonce: id }, data: { emails_envoyes: n } });
@@ -126,6 +144,50 @@ export class AnnonceService {
         } finally {
             await db.annonce.update({ where: { id_annonce: id }, data: { statut: "terminee", fin_at: new Date() } }).catch(() => undefined);
         }
+    }
+
+    /** HTML exact de l'e-mail, pour l'aperçu de l'admin. */
+    async apercuEmail(adminId: string, d: { titre: string; message: string; lien?: string | null; blocs?: unknown }) {
+        const admin = await db.user.findUnique({ where: { id_user: adminId }, select: { pseudo: true } });
+        return mail.annonceHtml(admin?.pseudo ?? "Aïcha", d.titre || "Titre de l’annonce", d.message || "", lienAbsolu(d.lien), blocsPourEmail(d.blocs));
+    }
+
+    /**
+     * Image envoyée par l'admin : orientée, réduite à 1200 px de large, réencodée
+     * (JPEG, ou PNG si elle a de la transparence), métadonnées retirées. Gardée en base.
+     */
+    async enregistrerImage(adminId: string, fichier: { buffer: Buffer; originalname?: string }) {
+        let entree: Sharp;
+        let meta: Metadata;
+        try {
+            entree = sharp(fichier.buffer, { failOn: "error", limitInputPixels: 50_000_000 }).rotate();
+            meta = await entree.metadata();
+        } catch {
+            throw new HttpException(400, "Cette image est illisible.");
+        }
+        const transparente = !!meta.hasAlpha && meta.format === "png";
+        const redim = entree.resize({ width: 1200, withoutEnlargement: true });
+        const { data, info } = transparente
+            ? await redim.png({ compressionLevel: 9, palette: true }).toBuffer({ resolveWithObject: true })
+            : await redim.flatten({ background: "#ffffff" }).jpeg({ quality: 82, mozjpeg: true }).toBuffer({ resolveWithObject: true });
+        const image = await db.annonceImage.create({
+            data: {
+                donnees: new Uint8Array(data),
+                type: transparente ? "image/png" : "image/jpeg",
+                largeur: info.width,
+                hauteur: info.height,
+                taille: info.size,
+                nom: fichier.originalname?.slice(0, 200) ?? null,
+                auteur_id: adminId,
+            },
+            select: { id_image: true, largeur: true, hauteur: true, taille: true, type: true },
+        });
+        return image;
+    }
+
+    async image(id: string) {
+        if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+        return db.annonceImage.findUnique({ where: { id_image: id }, select: { donnees: true, type: true } });
     }
 
     async historique() {

@@ -114,7 +114,8 @@ export class AbonnementService {
     /* ---------- Administration ---------- */
 
     async definirOffreCompte(userId: string, offre: Offre, offre_fin: Date | null, organisation_id?: string | null) {
-        const data: Prisma.UserUncheckedUpdateInput = { offre, offre_fin };
+        // Nouvelle date de fin : le rappel de fin d'essai pourra repartir
+        const data: Prisma.UserUncheckedUpdateInput = { offre, offre_fin, rappel_essai_at: null };
         if (organisation_id !== undefined) data.organisation_id = organisation_id;
         if (offre !== Offre.organisation && offre !== Offre.entreprise) data.organisation_id = null;
         await db.user.update({ where: { id_user: userId }, data });
@@ -206,4 +207,52 @@ export async function exigerPremium(req: AuthRequest, _res: Response, next: Next
     } catch (err) {
         next(err);
     }
+}
+
+/* --------------------------- Rappel de fin d'essai --------------------------- */
+
+const JOUR_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Envoie l'e-mail « Plus que N jours d'essai » aux comptes dont l'essai finit dans 3 jours au plus.
+ * Une seule fois par essai (colonne rappel_essai_at, remise à zéro quand l'admin change la formule).
+ */
+export async function envoyerRappelsFinEssai(joursAvant = 3) {
+    const { MailService } = await import("./MailService");
+    const mail = new MailService();
+    const maintenant = new Date();
+    const comptes = await db.user.findMany({
+        where: {
+            offre: Offre.essai,
+            role: { not: "admin" },
+            rappel_essai_at: null,
+            offre_fin: { gt: maintenant, lte: new Date(maintenant.getTime() + joursAvant * JOUR_MS) },
+        },
+        select: { id_user: true, mail: true, pseudo: true, offre_fin: true },
+        take: 500,
+    });
+    let envoyes = 0;
+    for (const u of comptes) {
+        const fin = u.offre_fin as Date;
+        const debut = new Date(fin.getTime() - TARIFS.essaiJours * JOUR_MS);
+        try {
+            const [textesOfficiels, notes] = await Promise.all([
+                db.article.count({ where: { flux: { officiel: true }, date_publication: { gte: debut } } }),
+                db.noteCauri.count({ where: { user_id: u.id_user, createdAt: { gte: debut } } }),
+            ]);
+            await mail.sendFinEssaiEmail(u.mail, u.pseudo, {
+                joursRestants: Math.max(1, Math.ceil((fin.getTime() - maintenant.getTime()) / JOUR_MS)),
+                fin,
+                textesOfficiels,
+                notes,
+                plusMensuel: TARIFS.plusMensuel,
+                organisationParUtilisateur: TARIFS.organisationParUtilisateur,
+            });
+            await db.user.update({ where: { id_user: u.id_user }, data: { rappel_essai_at: new Date() } });
+            envoyes++;
+        } catch (err) {
+            console.error(`[fin-essai]: échec pour ${u.mail} :`, err instanceof Error ? err.message : err);
+        }
+    }
+    return { candidats: comptes.length, envoyes };
 }
