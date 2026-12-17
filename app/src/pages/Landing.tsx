@@ -38,7 +38,7 @@ const IMAGES = {
 }
 
 /** Section Tarifs et lien « Tarifs » du menu : masqués tant que la tarification n'est pas arrêtée. Passer à true pour les afficher. */
-const AFFICHER_TARIFS = false
+const AFFICHER_TARIFS = true
 
 /** Prix de l'offre Organisation (décidés dans la feuille de route). */
 const PRIX = { mois: "49 200", an: "492 000" }
